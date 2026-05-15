@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — AI Documentaries{% endblock %}
+{% block content %}
+
+<!-- Stats in Bento Grid -->
+<div class="bento mb-8" style="grid-template-columns: repeat(4, 1fr);">
+  <div class="bento-cell" style="grid-column: span 2;">
+    <div class="label mb-2">Episoder</div>
+    <div class="num-display-lg cost-value">{{ stats.completed }}</div>
+    <div style="font-size: 11px; color: var(--text-2); margin-top: 4px;">av {{ stats.total_episodes }} totalt</div>
+    {% if stats.in_progress > 0 %}
+    <div class="flex items-center gap-1.5 mt-3">
+      <span class="relative flex h-2 w-2">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style="background: var(--jade);"></span>
+        <span class="relative inline-flex rounded-full h-2 w-2" style="background: var(--jade);"></span>
+      </span>
+      <span style="font-size: 11px; color: var(--jade);">{{ stats.in_progress }} produceras nu</span>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="bento-cell">
+    <div class="label mb-2">Producerat</div>
+    <div class="num-display" style="font-size: 2rem; display: flex; align-items: baseline; gap: 4px;">
+      <span class="cost-value">{{ stats.total_minutes_produced }}</span>
+      <span style="font-size: 1rem; color: var(--text-2);">min</span>
+    </div>
+    <div style="font-size: 11px; color: var(--text-2); margin-top: 4px;">
+      {% if stats.total_minutes_produced > 0 %}{{ "%.1f"|format(stats.total_minutes_produced / 60) }} h totalt{% else %}Inga klara ännu{% endif %}
+    </div>
+  </div>
+
+  <div class="bento-cell">
+    <div class="label mb-2">Kostnad</div>
+    <div class="num-display cost-value" style="font-size: 2rem;">${{ "%.2f"|format(stats.total_cost_usd) }}</div>
+    <div style="font-size: 11px; color: var(--text-2); margin-top: 4px;">
+      {% if stats.completed > 0 %}${{ "%.2f"|format(stats.total_cost_usd / stats.completed) }}/ep snitt{% else %}0 episoder klara{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="bento mb-8" style="grid-template-columns: repeat(2, 1fr);">
+  <div class="bento-cell">
+    <div class="label mb-3">Claude Tokens</div>
+    <div class="num-display cost-value" style="font-size: 1.5rem;">{{ "{:,}".format(stats.total_input_tokens + stats.total_output_tokens) }}</div>
+    <div style="display: flex; gap: 12px; margin-top: 12px; font-size: 11px;">
+      <div style="color: var(--text-2);">
+        <span style="color: var(--text-3);">IN</span> <span class="cost-value" style="color: var(--text-1);">{{ "{:,}".format(stats.total_input_tokens) }}</span>
+      </div>
+      <div style="color: var(--text-2);">
+        <span style="color: var(--text-3);">OUT</span> <span class="cost-value" style="color: var(--text-1);">{{ "{:,}".format(stats.total_output_tokens) }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="bento-cell">
+    <div class="label mb-3">ElevenLabs Characters</div>
+    <div class="num-display cost-value" style="font-size: 1.5rem;">{{ "{:,}".format(stats.total_el_characters) }}</div>
+    <div style="font-size: 11px; color: var(--text-2); margin-top: 12px;">
+      {% if stats.completed > 0 %}{{ "{:,}".format((stats.total_el_characters / stats.completed)|int) }} tecken/ep snitt{% else %}—{% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Episode list header -->
+<div class="flex items-center justify-between mb-5">
+  <h2 class="section-heading">Alla episoder</h2>
+  <a href="/episodes/new" class="btn-primary">
+    + Ny episod
+  </a>
+</div>
+
+<!-- Episodes as strip cards -->
+{% if episodes %}
+<div class="space-y-3 mb-10">
+  {% for ep in episodes %}
+  <a href="/episodes/{{ ep.id }}" class="ep-strip" style="text-decoration: none;">
+    <!-- Accent bar -->
+    <div class="ep-accent-bar {% if ep.state == 'completed' %}done{% elif ep.state == 'failed' %}failed{% elif ep.state == 'created' %}created{% else %}running{% endif %}"></div>
+
+    <!-- Content -->
+    <div style="flex: 1; display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; gap: 16px;">
+      <div style="flex: 1; min-width: 0;">
+        <h3 style="font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 600; color: var(--text-1); margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ ep.topic }}</h3>
+        <div style="display: flex; align-items: center; gap: 12px; font-size: 11px; font-family: 'JetBrains Mono', monospace; color: var(--text-2);">
+          <span style="background: rgba(255,255,255,0.04); padding: 2px 6px; border-radius: 3px;">{{ ep.language.upper() }}</span>
+          <span>{{ ep.target_length_minutes }} min</span>
+          <span>{{ ep.tts_provider }}</span>
+          <span>{{ ep.created_at.strftime('%d %b %Y') }}</span>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 16px; flex-shrink: 0;">
+        {% if ep.total_cost_usd > 0 %}
+        <span class="cost-value" style="font-size: 11px; color: var(--text-2);">${{ "%.3f"|format(ep.total_cost_usd) }}</span>
+        {% endif %}
+        <svg style="width: 16px; height: 16px; color: var(--text-3);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="glass rounded-2xl p-16 text-center mb-10">
+  <div style="width: 64px; height: 64px; border-radius: 14px; background: var(--accent-dim); border: 1px solid rgba(124,128,240,0.2); display: flex; align-items: center; justify-content: center; margin: 0 auto 24px;">
+    <svg style="width: 32px; height: 32px; color: var(--accent);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
+  </div>
+  <h3 style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; color: var(--text-1); margin-bottom: 8px;">Inga episoder ännu</h3>
+  <p style="font-size: 13px; color: var(--text-2); margin-bottom: 24px;">Skapa din första AI-genererade dokumentärpodd</p>
+  <a href="/episodes/new" class="btn-primary">
+    Skapa första episoden
+  </a>
+</div>
+{% endif %}
+
+<!-- Feedback -->
+<div>
+  <h2 class="section-heading mb-4">Idéer &amp; Feedback</h2>
+  <div class="glass rounded-2xl p-6">
+    <form id="feedback-form" class="flex gap-3 mb-5">
+      <select id="feedback-category" class="input" style="flex-shrink: 0; width: auto;">
+        <option value="idea">Idé</option>
+        <option value="feedback">Feedback</option>
+        <option value="bug">Bugg</option>
+        <option value="topic">Ämnesförslag</option>
+      </select>
+      <input type="text" id="feedback-input" placeholder="Skriv en idé, feedback eller ämnesförslag..." class="input" style="flex: 1;">
+      <button type="submit" class="btn-primary" style="flex-shrink: 0;">
+        Spara
+      </button>
+    </form>
+
+    <div id="feedback-list" class="space-y-1 max-h-72 overflow-y-auto pr-1">
+      {% for fb in feedback %}
+      <div class="flex items-start justify-between gap-3 py-2.5 px-3 rounded-lg group" data-id="{{ fb.id }}" style="transition: background 0.12s;" onmouseover="this.style.background='rgba(255,255,255,0.04)';" onmouseout="this.style.background='transparent';">
+        <div class="flex items-start gap-2.5 min-w-0">
+          <span style="font-size: 10px; padding: 2px 6px; border-radius: 4px; margin-top: 2px; flex-shrink: 0;
+            {% if fb.category == 'idea' %}background: rgba(139,92,246,0.1); color: #c4b5fd; border: 1px solid rgba(139,92,246,0.2);
+            {% elif fb.category == 'feedback' %}background: rgba(59,130,246,0.1); color: #93c5fd; border: 1px solid rgba(59,130,246,0.2);
+            {% elif fb.category == 'bug' %}background: var(--ruby-dim); color: var(--ruby); border: 1px solid rgba(232,85,85,0.2);
+            {% else %}background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(224,147,68,0.2);{% endif %}">
+            {% if fb.category == 'idea' %}Idé{% elif fb.category == 'feedback' %}Feedback{% elif fb.category == 'bug' %}Bugg{% else %}Ämne{% endif %}
+          </span>
+          <span style="font-size: 13px; color: {% if fb.status == 'done' %}var(--text-3); text-decoration: line-through;{% else %}var(--text-1);{% endif %}">{{ fb.content }}</span>
+        </div>
+        <div class="flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100" style="transition: opacity 0.12s;">
+          {% if fb.status != 'done' %}
+          <button onclick="markFeedbackDone({{ fb.id }})" style="font-size: 11px; color: var(--jade); padding: 4px; cursor: pointer; background: transparent; border: none;" title="Markera klar">
+            <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+          </button>
+          {% endif %}
+          <button onclick="deleteFeedback({{ fb.id }})" style="font-size: 11px; color: var(--ruby); padding: 4px; cursor: pointer; background: transparent; border: none;" title="Ta bort">
+            <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      {% endfor %}
+      {% if not feedback %}
+      <p style="font-size: 11px; color: var(--text-3); text-align: center; padding: 16px 0;">Inga idéer eller feedback ännu</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('feedback-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('feedback-input');
+  const category = document.getElementById('feedback-category');
+  const content = input.value.trim();
+  if (!content) return;
+  await fetch('/api/feedback', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({content, category: category.value}),
+  });
+  location.reload();
+});
+
+async function markFeedbackDone(id) {
+  await fetch('/api/feedback/' + id + '/status', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({status: 'done'}),
+  });
+  location.reload();
+}
+
+async function deleteFeedback(id) {
+  if (!confirm('Ta bort denna?')) return;
+  await fetch('/api/feedback/' + id, {method: 'DELETE'});
+  location.reload();
+}
+</script>
+{% endblock %}

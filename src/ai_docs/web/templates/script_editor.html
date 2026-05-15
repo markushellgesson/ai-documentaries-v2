@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Redigera manus — AI Documentaries{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <a href="/episodes/{{ episode.id }}" class="text-slate-500 text-sm hover:text-white">← Episod</a>
+      <h1 class="text-xl font-bold mt-1">{{ episode.topic }}</h1>
+    </div>
+  </div>
+
+  <form method="post" action="/episodes/{{ episode.id }}/save-script">
+    <textarea name="script_text" rows="40"
+      class="w-full bg-white/5 border border-white/10 rounded-lg p-4 font-mono text-sm text-slate-200 focus:outline-none focus:border-indigo-500 resize-y">{{ script_text }}</textarea>
+    <div class="flex gap-3 mt-4">
+      <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2 rounded-lg text-sm font-medium transition">
+        Spara
+      </button>
+      <a href="/episodes/{{ episode.id }}" class="bg-slate-700 hover:bg-slate-600 text-white px-5 py-2 rounded-lg text-sm font-medium transition">
+        Avbryt
+      </a>
+    </div>
+  </form>
+</div>
+{% endblock %}

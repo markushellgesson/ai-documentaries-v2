@@ -1,0 +1,508 @@
+{% extends "base.html" %}
+{% block title %}Ny episod — AI Documentaries{% endblock %}
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+  <!-- LEFT: Create form -->
+  <div>
+    <h1 class="page-title mb-6">Skapa ny dokumentär</h1>
+
+    <form action="/episodes" method="post" id="create-form" class="space-y-5" enctype="multipart/form-data">
+
+      <!-- Topic -->
+      <div class="glass rounded-2xl p-6">
+        <h2 class="label mb-4">Ämne</h2>
+        <input type="text" name="topic" id="topic-input" required
+               placeholder="T.ex. Tjernobylkatastrofen eller Harriet Tubman"
+               class="input">
+
+        <!-- AI suggestions -->
+        <button type="button" id="suggest-btn"
+                hx-get="/api/topics/suggest"
+                hx-target="#ai-suggestions"
+                hx-indicator="#suggest-spinner"
+                style="margin-top: 12px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--accent); background: transparent; border: none; cursor: pointer; transition: color 0.12s;"
+                onmouseover="this.style.color='var(--text-1)';"
+                onmouseout="this.style.color='var(--accent)';">
+          <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+          Förslag från AI
+          <span id="suggest-spinner" class="htmx-indicator">
+            <svg style="width: 14px; height: 14px;" class="animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+          </span>
+        </button>
+        <div id="ai-suggestions" style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px;"></div>
+      </div>
+
+      <!-- Language + Length -->
+      <div class="glass rounded-2xl p-6">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label style="display: block; font-size: 13px; font-weight: 500; color: var(--text-1); margin-bottom: 8px;">Språk</label>
+            <select name="language" class="input">
+              <option value="sv" selected>Svenska</option>
+              <option value="en">English</option>
+              <option value="de">Deutsch</option>
+              <option value="fr">Français</option>
+              <option value="es">Español</option>
+              <option value="it">Italiano</option>
+              <option value="nl">Nederlands</option>
+              <option value="pl">Polski</option>
+            </select>
+          </div>
+          <div>
+            <label style="display: block; font-size: 13px; font-weight: 500; color: var(--text-1); margin-bottom: 8px;">Längd (min)</label>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <input type="number" name="target_length_minutes" id="minutes-input" value="22" min="5" max="180" class="input" style="width: 80px; padding: 8px 12px;">
+              <div style="display: flex; gap: 4px;">
+                <button type="button" onclick="document.getElementById('minutes-input').value=15" style="padding: 4px 8px; border-radius: 6px; font-size: 11px; background: rgba(255,255,255,0.04); color: var(--text-2); border: none; cursor: pointer; transition: all 0.12s;" onmouseover="this.style.background='rgba(255,255,255,0.08)';" onmouseout="this.style.background='rgba(255,255,255,0.04)';">15</button>
+                <button type="button" onclick="document.getElementById('minutes-input').value=22" style="padding: 4px 8px; border-radius: 6px; font-size: 11px; background: rgba(255,255,255,0.04); color: var(--text-2); border: none; cursor: pointer; transition: all 0.12s;" onmouseover="this.style.background='rgba(255,255,255,0.08)';" onmouseout="this.style.background='rgba(255,255,255,0.04)';">22</button>
+                <button type="button" onclick="document.getElementById('minutes-input').value=30" style="padding: 4px 8px; border-radius: 6px; font-size: 11px; background: rgba(255,255,255,0.04); color: var(--text-2); border: none; cursor: pointer; transition: all 0.12s;" onmouseover="this.style.background='rgba(255,255,255,0.08)';" onmouseout="this.style.background='rgba(255,255,255,0.04)';">30</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Format -->
+      <div class="glass rounded-2xl p-6">
+        <label class="label mb-3" style="display: block;">Format</label>
+        <div class="grid grid-cols-3 gap-2">
+          <label style="cursor: pointer;">
+            <input type="radio" name="episode_format" value="narrative_dramatic" checked class="sr-only peer" onchange="updateFormatStyle()">
+            <div class="format-option" data-format="narrative_dramatic" style="padding: 12px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent-dim); text-align: center; transition: all 0.12s;">
+              <svg style="width: 18px; height: 18px; margin: 0 auto 6px; color: var(--text-2);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"/></svg>
+              <span style="font-size: 11px; color: var(--text-1);">Narrativ dramatisk</span>
+            </div>
+          </label>
+          <label style="cursor: pointer;">
+            <input type="radio" name="episode_format" value="factual_educational" class="sr-only peer" onchange="updateFormatStyle()">
+            <div class="format-option" data-format="factual_educational" style="padding: 12px; border-radius: 12px; border: 1px solid var(--border); text-align: center; transition: all 0.12s;">
+              <svg style="width: 18px; height: 18px; margin: 0 auto 6px; color: var(--text-2);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+              <span style="font-size: 11px; color: var(--text-1);">Faktabaserat</span>
+            </div>
+          </label>
+          <label style="cursor: pointer;">
+            <input type="radio" name="episode_format" value="mixed" class="sr-only peer" onchange="updateFormatStyle()">
+            <div class="format-option" data-format="mixed" style="padding: 12px; border-radius: 12px; border: 1px solid var(--border); text-align: center; transition: all 0.12s;">
+              <svg style="width: 18px; height: 18px; margin: 0 auto 6px; color: var(--text-2);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h8m-8 6h16"/></svg>
+              <span style="font-size: 11px; color: var(--text-1);">Blandat</span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- TTS provider -->
+      <div class="glass rounded-2xl p-6">
+        <h2 class="label mb-1">Röstsyntes</h2>
+        <p style="font-size: 11px; color: var(--text-2); margin-bottom: 12px;">ElevenLabs ger bäst kvalitet. Edge TTS är gratis.</p>
+        <div class="grid grid-cols-3 gap-2">
+          <label style="cursor: pointer;">
+            <input type="radio" name="tts_provider" value="elevenlabs" checked class="sr-only peer" onchange="updateTtsPanel()">
+            <div class="tts-provider-option" data-provider="elevenlabs" style="padding: 12px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent-dim); transition: all 0.12s;">
+              <div style="font-size: 13px; font-weight: 600; color: var(--text-1); margin-bottom: 4px;">ElevenLabs</div>
+              <div style="font-size: 11px; color: var(--text-2);">Karaktär, uttryck &amp; röstdesign</div>
+            </div>
+          </label>
+          <label style="cursor: pointer;">
+            <input type="radio" name="tts_provider" value="inworld" class="sr-only peer" onchange="updateTtsPanel()">
+            <div class="tts-provider-option" data-provider="inworld" style="padding: 12px; border-radius: 12px; border: 1px solid var(--border); transition: all 0.12s;">
+              <div style="font-size: 13px; font-weight: 600; color: var(--text-1); margin-bottom: 4px;">Inworld AI</div>
+              <div style="font-size: 11px; color: var(--text-2);">Snabba, naturliga röster</div>
+            </div>
+          </label>
+          <label style="cursor: pointer;">
+            <input type="radio" name="tts_provider" value="edge_tts" class="sr-only peer" onchange="updateTtsPanel()">
+            <div class="tts-provider-option" data-provider="edge_tts" style="padding: 12px; border-radius: 12px; border: 1px solid var(--border); transition: all 0.12s;">
+              <div style="font-size: 13px; font-weight: 600; color: var(--text-1); margin-bottom: 4px;">Edge TTS <span style="font-size: 9px; color: var(--jade);">Gratis</span></div>
+              <div style="font-size: 11px; color: var(--text-2);">Microsoft neurala röster</div>
+            </div>
+          </label>
+        </div>
+
+        <div id="elevenlabs-model-panel" style="margin-top: 16px;">
+          <label class="label mb-2" style="display: block;">ElevenLabs-modell</label>
+          <select name="elevenlabs_model" id="elevenlabs-model-select"
+                  onchange="updateModelHints(this.value)"
+                  class="input">
+            <option value="eleven_v3" selected>v3 — Bäst kvalitet, audio tags</option>
+            <option value="eleven_multilingual_v2">Multilingual v2 — kontextkontinuitet</option>
+            <option value="eleven_turbo_v2_5">Turbo v2.5 — snabbast, billigast</option>
+          </select>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;" id="model-hints">
+            <span id="hint-v3" style="font-size: 10px; padding: 3px 8px; border-radius: 4px; background: var(--jade-dim); color: var(--jade); border: 1px solid rgba(62,201,138,0.2);">Audio tags aktiva</span>
+            <span id="hint-ctx" class="hidden" style="font-size: 10px; padding: 3px 8px; border-radius: 4px; background: rgba(59,130,246,0.1); color: #60a5fa; border: 1px solid rgba(59,130,246,0.2);">Kontextkontinuitet aktiv</span>
+            <span id="hint-turbo" class="hidden" style="font-size: 10px; padding: 3px 8px; border-radius: 4px; background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(224,147,68,0.2);">Lägre stilintensitet rekommenderas</span>
+          </div>
+        </div>
+
+        <div id="inworld-lang-panel" style="margin-top: 16px; display: none; flex-direction: column; gap: 12px;">
+          <div>
+            <label class="label mb-2" style="display: block;">Inworld-modell</label>
+            <select name="inworld_model" class="input">
+              <option value="inworld-tts-2">tts-2 — Mest expressiv (Research Preview)</option>
+              <option value="inworld-tts-1.5-max" selected>tts-1.5-max — Produktion, hög kvalitet</option>
+              <option value="inworld-tts-1.5-mini">tts-1.5-mini — Snabbast</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audio -->
+      <div class="glass rounded-2xl p-6">
+        <label class="label mb-3" style="display: block;">Ljud &amp; musik</label>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <label style="display: flex; align-items: center; gap: 12px; cursor: pointer;">
+            <input type="checkbox" name="include_music" value="true" checked style="width: 16px; height: 16px; border-radius: 4px; accent-color: var(--accent);">
+            <span style="font-size: 13px; color: var(--text-1);">Inkludera bakgrundsmusik</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 12px; cursor: pointer;">
+            <input type="checkbox" name="include_songs" value="true" checked id="songs-toggle" style="width: 16px; height: 16px; border-radius: 4px; accent-color: var(--accent);" onchange="document.getElementById('num-songs-row').classList.toggle('hidden', !this.checked)">
+            <span style="font-size: 13px; color: var(--text-1);">Inkludera låtar</span>
+          </label>
+          <div id="num-songs-row" style="padding-left: 28px;">
+            <label class="label mb-1.5" style="display: block;">Antal låtar (song breaks):</label>
+            <select name="num_songs" class="input" style="padding: 6px 12px; font-size: 11px;">
+              <option value="">AI väljer (2–4 låtar)</option>
+              <option value="1">1 låt</option>
+              <option value="2">2 låtar</option>
+              <option value="3">3 låtar</option>
+            </select>
+          </div>
+          <label style="display: flex; align-items: center; gap: 12px; cursor: pointer;">
+            <input type="checkbox" name="include_sfx" value="true" checked style="width: 16px; height: 16px; border-radius: 4px; accent-color: var(--accent);">
+            <span style="font-size: 13px; color: var(--text-1);">Inkludera ljudeffekter (SFX)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Run mode -->
+      <div class="glass rounded-2xl p-6">
+        <label class="label mb-3" style="display: block;">Körläge</label>
+        <div class="grid grid-cols-2 gap-3">
+          <label style="cursor: pointer;">
+            <input type="radio" name="run_mode" value="auto" checked class="sr-only peer" onchange="updateRunModeStyle()">
+            <div class="run-mode-option" data-mode="auto" style="padding: 16px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent-dim); text-align: center; transition: all 0.12s;">
+              <svg style="width: 22px; height: 22px; margin: 0 auto 8px; color: var(--text-2);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span style="font-size: 13px; font-weight: 600; color: var(--text-1); display: block; margin-bottom: 4px;">Kör allt</span>
+              <span style="font-size: 11px; color: var(--text-2); display: block;">Hela pipelinen i ett svep</span>
+            </div>
+          </label>
+          <label style="cursor: pointer;">
+            <input type="radio" name="run_mode" value="manual" class="sr-only peer" onchange="updateRunModeStyle()">
+            <div class="run-mode-option" data-mode="manual" style="padding: 16px; border-radius: 12px; border: 1px solid var(--border); text-align: center; transition: all 0.12s;">
+              <svg style="width: 22px; height: 22px; margin: 0 auto 8px; color: var(--text-2);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
+              <span style="font-size: 13px; font-weight: 600; color: var(--text-1); display: block; margin-bottom: 4px;">Steg för steg</span>
+              <span style="font-size: 11px; color: var(--text-2); display: block;">Granska mellan varje steg</span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Produktionsförslag (creative brief) -->
+      <div class="glass rounded-2xl p-6">
+        <label class="label mb-3" style="display: block;">Produktionsförslag (valfritt)</label>
+
+        <!-- Pitch file upload -->
+        <div style="margin-bottom: 12px;">
+          <label style="display: block; font-size: 13px; font-weight: 500; color: var(--text-1); margin-bottom: 8px;">Pitchfil (valfritt)</label>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <input type="file" name="pitch_file" id="pitch-file-input" accept=".txt,.md,.text" class="input" style="padding: 8px 12px; font-size: 13px; flex: 1;">
+            <span id="pitch-file-status" style="font-size: 0.8em; color: var(--jade, #3EC98A); white-space: nowrap;"></span>
+          </div>
+          <p style="font-size: 11px; color: var(--text-3); margin-top: 6px;">Ladda upp en textfil med idéer, research eller brief. Innehållet kombineras med produktionsförslaget nedan.</p>
+        </div>
+
+        <textarea name="chat_context" id="approved-brief-field" rows="4" class="input" style="padding: 12px; resize: vertical;" placeholder="Beskriv hur du vill att avsnittet ska kännas, vad du vill betona, speciella vinklar etc."></textarea>
+        <p style="font-size: 11px; color: var(--text-3); margin-top: 8px;">Detta styr hur AI:n skriver manuset. Du kan också få förslag från brainstorming-chatten till höger.</p>
+      </div>
+
+      <button type="submit" class="btn-primary" style="width: 100%; padding: 16px; font-size: 14px; background: linear-gradient(135deg, var(--accent) 0%, #9b7ef8 100%); box-shadow: 0 8px 24px -8px rgba(124,128,240,0.3);">
+        Starta produktion
+      </button>
+    </form>
+  </div>
+
+  <!-- RIGHT: AI Brainstorming Chat -->
+  <div class="glass rounded-2xl overflow-hidden flex flex-col" style="height: calc(100vh - 180px); min-height: 600px;">
+    <div style="padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px;">
+      <div style="width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #8b5cf6 0%, var(--accent) 100%); display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 11px; color: white;">AI</div>
+      <div>
+        <h2 style="font-size: 13px; font-weight: 600; color: var(--text-1);">Brainstorming</h2>
+        <p style="font-size: 11px; color: var(--text-2);">Bolla idéer med AI innan du producerar</p>
+      </div>
+    </div>
+
+    <div id="chat-messages" style="flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px;">
+      <div class="chat-msg flex gap-3">
+        <div style="width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #8b5cf6 0%, var(--accent) 100%); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 9px; color: white; margin-top: 2px;">AI</div>
+        <div class="glass-light rounded-2xl rounded-tl-md px-4 py-3" style="font-size: 13px; color: var(--text-1); max-width: 85%;">
+          Hej! Jag är din kreativa producent. Beskriv ett ämne du är intresserad av så brainstormar vi dramaturgiska vinklar, karaktärer och vad som gör det till en fantastisk dokumentär. Du kan också be mig föreslå ämnen!
+        </div>
+      </div>
+    </div>
+
+    <!-- Brief approval panel -->
+    <div id="brief-panel" class="hidden glass-light rounded-xl p-4 border" style="margin: 0 16px 8px; border-color: rgba(139,92,246,0.3);">
+      <div style="display: flex; align-items: center; justify-content: between; margin-bottom: 8px;">
+        <h3 class="label" style="color: #c4b5fd;">Produktionsbeskrivning</h3>
+        <button onclick="dismissBrief()" style="font-size: 11px; color: var(--text-2); background: transparent; border: none; cursor: pointer; margin-left: auto; transition: color 0.12s;" onmouseover="this.style.color='var(--text-1)';" onmouseout="this.style.color='var(--text-2)';">&times; Stäng</button>
+      </div>
+      <div id="brief-content" style="font-size: 11px; color: var(--text-1); white-space: pre-wrap; line-height: 1.5; margin-bottom: 12px; max-height: 12rem; overflow-y: auto;"></div>
+      <div style="display: flex; gap: 8px;">
+        <button onclick="approveBrief()" style="padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 500; background: var(--jade-dim); color: var(--jade); border: 1px solid rgba(62,201,138,0.3); cursor: pointer; transition: all 0.12s; display: flex; align-items: center; gap: 6px;" onmouseover="this.style.background='rgba(62,201,138,0.15)';" onmouseout="this.style.background='var(--jade-dim)';">
+          <svg style="width: 11px; height: 11px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+          Godkänn och använd
+        </button>
+        <button onclick="dismissBrief()" class="btn-secondary" style="padding: 6px 12px; font-size: 11px;">
+          Iterera vidare
+        </button>
+      </div>
+    </div>
+
+    <!-- Approved brief badge -->
+    <div id="brief-approved-badge" class="hidden" style="margin: 0 16px 8px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--jade-dim); border: 1px solid rgba(62,201,138,0.2);">
+      <svg style="width: 12px; height: 12px; color: var(--jade); flex-shrink: 0;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+      <span style="font-size: 11px; color: var(--jade);">Produktionsbeskrivning godkänd — används vid skapandet</span>
+      <button onclick="clearBrief()" style="margin-left: auto; font-size: 11px; color: var(--text-3); background: transparent; border: none; cursor: pointer; transition: color 0.12s;" onmouseover="this.style.color='var(--text-2)';" onmouseout="this.style.color='var(--text-3)';">Rensa</button>
+    </div>
+
+    <!-- Chat input -->
+    <div style="padding: 16px; border-top: 1px solid var(--border);">
+      <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+        <input type="text" id="chat-input"
+               placeholder="Skriv ett meddelande..."
+               class="input"
+               style="flex: 1; padding: 12px 16px;"
+               onkeydown="if(event.key==='Enter') sendChat()">
+        <button onclick="sendChat()" class="btn-primary" style="padding: 12px 16px;">
+          <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+        </button>
+      </div>
+      <button onclick="requestSummary()" id="btn-summarize" class="btn-secondary" style="width: 100%; padding: 8px; font-size: 11px; justify-content: center; color: #c4b5fd; border-color: rgba(139,92,246,0.2);">
+        <svg style="width: 12px; height: 12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        Föreslå produktionsbeskrivning
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Pitch file upload handler
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelector('[name="pitch_file"]').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      const ta = document.getElementById('approved-brief-field');
+      const existing = ta.value.trim();
+      ta.value = existing ? existing + '\n\n---\n\n' + evt.target.result : evt.target.result;
+      document.getElementById('pitch-file-status').textContent = 'Laddad: ' + file.name;
+    };
+    reader.readAsText(file, 'UTF-8');
+  });
+
+  // Initialize UI states on page load
+  updateFormatStyle();
+  updateRunModeStyle();
+  updateTtsPanel();
+});
+
+function updateFormatStyle() {
+  const selected = document.querySelector('input[name="episode_format"]:checked')?.value;
+  document.querySelectorAll('.format-option').forEach(el => {
+    if (el.dataset.format === selected) {
+      el.style.borderColor = 'var(--accent)';
+      el.style.background = 'var(--accent-dim)';
+    } else {
+      el.style.borderColor = 'var(--border)';
+      el.style.background = 'transparent';
+    }
+  });
+}
+
+function updateRunModeStyle() {
+  const selected = document.querySelector('input[name="run_mode"]:checked')?.value;
+  document.querySelectorAll('.run-mode-option').forEach(el => {
+    if (el.dataset.mode === selected) {
+      el.style.borderColor = 'var(--accent)';
+      el.style.background = 'var(--accent-dim)';
+    } else {
+      el.style.borderColor = 'var(--border)';
+      el.style.background = 'transparent';
+    }
+  });
+}
+
+function updateTtsPanel() {
+  const selected = document.querySelector('input[name="tts_provider"]:checked')?.value;
+
+  // Update visual styling for all provider cards
+  document.querySelectorAll('.tts-provider-option').forEach(el => {
+    if (el.dataset.provider === selected) {
+      el.style.borderColor = 'var(--accent)';
+      el.style.background = 'var(--accent-dim)';
+    } else {
+      el.style.borderColor = 'var(--border)';
+      el.style.background = 'transparent';
+    }
+  });
+
+  // Show/hide model panels based on provider
+  const elevenPanel = document.getElementById('elevenlabs-model-panel');
+  const inworldPanel = document.getElementById('inworld-lang-panel');
+
+  if (selected === 'elevenlabs') {
+    if (elevenPanel) elevenPanel.style.display = 'block';
+    if (inworldPanel) inworldPanel.style.display = 'none';
+  } else if (selected === 'inworld') {
+    if (inworldPanel) inworldPanel.style.display = 'flex';
+    if (elevenPanel) elevenPanel.style.display = 'none';
+  } else {
+    // edge_tts: hide both
+    if (elevenPanel) elevenPanel.style.display = 'none';
+    if (inworldPanel) inworldPanel.style.display = 'none';
+  }
+}
+
+function updateModelHints(model) {
+  const isV3    = model === 'eleven_v3';
+  const isTurbo = model === 'eleven_turbo_v2_5';
+  document.getElementById('hint-v3')?.classList.toggle('hidden', !isV3);
+  document.getElementById('hint-ctx')?.classList.toggle('hidden', isV3 || isTurbo);
+  document.getElementById('hint-turbo')?.classList.toggle('hidden', !isTurbo);
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML.replace(/"/g, '&quot;');
+}
+
+// AI topic suggestions → fill topic input
+document.body.addEventListener('htmx:afterRequest', function(evt) {
+  if (evt.detail.target && evt.detail.target.id === 'ai-suggestions') {
+    try {
+      const data = JSON.parse(evt.detail.xhr.responseText);
+      const topics = Array.isArray(data) ? data : (data.topics || []);
+      let html = '';
+      topics.forEach(t => {
+        const topic = typeof t === 'string' ? t : t.topic;
+        html += `<button type="button"
+                   onclick="document.getElementById('topic-input').value='${escapeHtml(topic)}';"
+                   style="display: block; width: 100%; text-align: left; padding: 10px; border-radius: 10px; background: rgba(255,255,255,0.02); border: 1px solid var(--border); font-size: 13px; color: var(--accent); cursor: pointer; transition: all 0.12s; text-decoration: none;"
+                   onmouseover="this.style.borderColor='rgba(124,128,240,0.3)';this.style.background='var(--accent-dim)';"
+                   onmouseout="this.style.borderColor='var(--border)';this.style.background='rgba(255,255,255,0.02)';">${escapeHtml(topic)}</button>`;
+      });
+      document.getElementById('ai-suggestions').innerHTML = html || '<p style="font-size:11px;color:var(--text-2);">Inga förslag genererade.</p>';
+    } catch(e) {}
+  }
+});
+
+// Chat state
+let _chatHistory = [];
+let _briefTopic = '';
+
+async function sendChat() {
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+  input.value = '';
+
+  const container = document.getElementById('chat-messages');
+
+  container.innerHTML += `
+    <div class="chat-msg flex gap-3 justify-end">
+      <div class="rounded-2xl rounded-tr-md px-4 py-3" style="font-size: 13px; color: white; background: rgba(124,128,240,0.2); border: 1px solid rgba(124,128,240,0.2); max-width: 85%;">${escapeHtml(msg)}</div>
+      <div style="width: 28px; height: 28px; border-radius: 8px; background: var(--surface-2); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 9px; color: var(--text-2); margin-top: 2px;">Du</div>
+    </div>`;
+  container.scrollTop = container.scrollHeight;
+
+  const typingId = 'typing-' + Date.now();
+  container.innerHTML += `
+    <div id="${typingId}" class="chat-msg flex gap-3">
+      <div style="width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #8b5cf6 0%, var(--accent) 100%); flex-shrink: 0; display: flex; align-items: center; justify-content: center; margin-top: 2px;">
+        <svg style="width: 14px; height: 14px; color: white;" class="animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+      </div>
+      <div class="glass-light rounded-2xl rounded-tl-md px-4 py-3" style="font-size: 13px; color: var(--text-2);">Tänker...</div>
+    </div>`;
+  container.scrollTop = container.scrollHeight;
+
+  try {
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: msg, history: _chatHistory}),
+    });
+    const data = await resp.json();
+    document.getElementById(typingId)?.remove();
+
+    _chatHistory.push({role: 'user', content: msg});
+    _chatHistory.push({role: 'assistant', content: data.response || data.content || ''});
+
+    container.innerHTML += `
+      <div class="chat-msg flex gap-3">
+        <div style="width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #8b5cf6 0%, var(--accent) 100%); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 9px; color: white; margin-top: 2px;">AI</div>
+        <div class="glass-light rounded-2xl rounded-tl-md px-4 py-3" style="font-size: 13px; color: var(--text-1); max-width: 85%;">
+          ${escapeHtml(data.response || data.content || '').replace(/\n/g, '<br>')}
+          ${data.cost_usd ? `<div style="font-size: 9px; color: var(--text-3); margin-top: 8px;">$${data.cost_usd.toFixed(4)}</div>` : ''}
+        </div>
+      </div>`;
+    container.scrollTop = container.scrollHeight;
+  } catch(e) {
+    document.getElementById(typingId)?.remove();
+    container.innerHTML += `
+      <div class="chat-msg flex gap-3">
+        <div style="width: 28px; height: 28px; border-radius: 8px; background: var(--ruby-dim); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; color: var(--ruby); margin-top: 2px;">!</div>
+        <div style="font-size: 13px; color: var(--ruby);">Kunde inte kontakta AI. Kontrollera API-nycklar i inställningar.</div>
+      </div>`;
+  }
+}
+
+async function requestSummary() {
+  const btn = document.getElementById('btn-summarize');
+  const origHTML = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<svg style="width:12px;height:12px;" class="animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Sammanfattar...';
+  try {
+    const resp = await fetch('/api/chat/summarize', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({history: _chatHistory}),
+    });
+    const data = await resp.json();
+    if (data.error) { alert(data.error); return; }
+    _briefTopic = data.topic || '';
+    document.getElementById('brief-content').textContent = data.brief || data.summary || '';
+    document.getElementById('brief-panel').classList.remove('hidden');
+    document.getElementById('brief-approved-badge').classList.add('hidden');
+    document.getElementById('brief-panel').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  } catch(e) {
+    alert('Kunde inte generera sammanfattning.');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = origHTML;
+  }
+}
+
+function approveBrief() {
+  const brief = document.getElementById('brief-content').textContent;
+  document.getElementById('approved-brief-field').value = brief;
+  document.getElementById('brief-panel').classList.add('hidden');
+  document.getElementById('brief-approved-badge').classList.remove('hidden');
+  if (_briefTopic) {
+    const topicField = document.getElementById('topic-input');
+    if (!topicField.value.trim()) topicField.value = _briefTopic;
+  }
+}
+
+function dismissBrief() {
+  document.getElementById('brief-panel').classList.add('hidden');
+}
+
+function clearBrief() {
+  document.getElementById('approved-brief-field').value = '';
+  document.getElementById('brief-approved-badge').classList.add('hidden');
+}
+</script>
+{% endblock %}

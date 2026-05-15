@@ -1,0 +1,37 @@
+<div id="tts-seg-{{ seg.id }}" style="display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
+  <div style="display: flex; align-items: center; gap: 12px;">
+    <span class="mono" style="font-size: 11px; color: var(--text-2); width: 110px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{ seg.id }}">{{ seg.id }}</span>
+    <span style="font-size: 13px; font-weight: 500; color: var(--accent); width: 150px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{ seg.speaker }}">{{ seg.speaker }}</span>
+    {% if seg.audio_path %}
+    <audio controls preload="none" style="flex: 1; height: 30px; min-width: 0;">
+      <source src="/api/episodes/{{ episode_id }}/audio-file?path={{ seg.audio_path | urlencode }}"
+              type="{% if seg.audio_path.endswith('.mp3') %}audio/mpeg{% else %}audio/wav{% endif %}">
+    </audio>
+    {% else %}
+    <span style="flex: 1; font-size: 12px; color: var(--text-3); font-style: italic;">Inget ljud</span>
+    {% endif %}
+    <button
+      hx-post="/api/episodes/{{ episode_id }}/segments/{{ seg.id }}/regenerate"
+      hx-target="#tts-seg-{{ seg.id }}"
+      hx-swap="outerHTML"
+      hx-indicator="#tts-spin-{{ seg.id }}"
+      class="btn-secondary"
+      style="font-size: 12px; padding: 5px 12px; flex-shrink: 0; display: flex; align-items: center; gap: 5px;">
+      <svg style="width: 12px; height: 12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+      </svg>
+      Kör om
+    </button>
+    <span id="tts-spin-{{ seg.id }}" class="htmx-indicator" style="display: none; font-size: 12px; color: var(--text-2); flex-shrink: 0; align-items: center; gap: 4px;">
+      <svg style="width: 12px; height: 12px;" class="animate-spin" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+      </svg>
+      Genererar...
+    </span>
+  </div>
+  <p style="font-size: 12px; color: var(--text-1); padding-left: 122px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.7;" title="{{ seg.text }}">{{ (seg.text or '')[:160] }}{% if (seg.text or '') | length > 160 %}…{% endif %}</p>
+  {% if error %}
+  <p style="font-size: 12px; color: #f87171; padding-left: 122px;">Fel: {{ error }}</p>
+  {% endif %}
+</div>

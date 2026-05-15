@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="sv" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}AI Documentaries{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #07080F;
+      --surface: #0C0E18;
+      --surface-2: #101220;
+      --border: rgba(255,255,255,0.06);
+      --border-md: rgba(255,255,255,0.10);
+      --border-lg: rgba(255,255,255,0.16);
+      --text-1: #ECEEF8;
+      --text-2: #8B8DA8;
+      --text-3: #52546A;
+      --accent: #7C80F0;
+      --accent-dim: rgba(124,128,240,0.12);
+      --amber: #E09344;
+      --amber-dim: rgba(224,147,68,0.12);
+      --jade: #3EC98A;
+      --jade-dim: rgba(62,201,138,0.10);
+      --ruby: #E85555;
+      --ruby-dim: rgba(232,85,85,0.10);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text-1);
+    }
+
+    /* Background with dot grid + film grain */
+    .page-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 10%, rgba(124,128,240,0.07) 0%, transparent 55%),
+        radial-gradient(ellipse 60% 60% at 80% 90%, rgba(224,147,68,0.04) 0%, transparent 55%),
+        radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1px) 0 0 / 28px 28px,
+        var(--bg);
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      pointer-events: none;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* Typography utilities */
+    .label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-2);
+    }
+
+    .num-display {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      color: var(--text-1);
+    }
+
+    .num-display-xl { font-size: clamp(2.5rem, 5vw, 4rem); }
+    .num-display-lg { font-size: 2.5rem; }
+
+    .page-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text-1);
+      font-size: 1.75rem;
+    }
+
+    .section-heading {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.125rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-1);
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Button styles */
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: white;
+      background: var(--accent);
+      border: none;
+      cursor: pointer;
+      transition: opacity 0.12s, transform 0.12s;
+      text-decoration: none;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.88;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-2);
+      background: transparent;
+      border: 1px solid var(--border-md);
+      cursor: pointer;
+      transition: all 0.12s;
+      text-decoration: none;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255,255,255,0.04);
+      color: var(--text-1);
+      border-color: var(--border-lg);
+    }
+
+    /* Input style */
+    .input {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--text-1);
+      transition: border-color 0.12s;
+      outline: none;
+    }
+
+    .input:focus {
+      border-color: var(--accent);
+    }
+
+    .input::placeholder {
+      color: var(--text-3);
+    }
+
+    /* State pills */
+    .state-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+
+    .state-pill-done {
+      color: var(--jade);
+      background: var(--jade-dim);
+    }
+
+    .state-pill-failed {
+      color: var(--ruby);
+      background: var(--ruby-dim);
+    }
+
+    .state-pill-running {
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .state-pill-created {
+      color: var(--text-2);
+      background: rgba(255,255,255,0.04);
+    }
+
+    /* Live dot */
+    .live-dot::before {
+      content: '';
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--jade);
+      animation: live-blink 1.4s infinite;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    @keyframes live-blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    /* Bento grid */
+    .bento {
+      display: grid;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .bento-cell {
+      background: var(--surface);
+      padding: 24px;
+    }
+
+    /* Episode strip card */
+    .ep-strip {
+      display: flex;
+      align-items: stretch;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color 0.12s, transform 0.12s;
+    }
+
+    .ep-strip:hover {
+      border-color: var(--border-md);
+      transform: translateX(3px);
+    }
+
+    .ep-accent-bar {
+      width: 3px;
+      flex-shrink: 0;
+    }
+
+    .ep-accent-bar.done { background: var(--jade); }
+    .ep-accent-bar.failed { background: var(--ruby); }
+    .ep-accent-bar.running {
+      background: var(--accent);
+      animation: accent-pulse 2s infinite;
+    }
+    .ep-accent-bar.created { background: var(--text-3); }
+
+    @keyframes accent-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* Pipeline node visualization */
+    .pipe-nodes {
+      display: flex;
+      align-items: center;
+      gap: 0;
+    }
+
+    .pipe-node {
+      display: flex;
+      align-items: center;
+      gap: 0;
+    }
+
+    .pipe-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid var(--text-3);
+      background: transparent;
+    }
+
+    .pipe-node.done .pipe-dot {
+      background: var(--jade);
+      border-color: var(--jade);
+    }
+
+    .pipe-node.active .pipe-dot {
+      background: var(--accent);
+      border-color: var(--accent);
+      animation: pipe-pulse 1.5s infinite;
+    }
+
+    .pipe-node.failed .pipe-dot {
+      background: var(--ruby);
+      border-color: var(--ruby);
+    }
+
+    @keyframes pipe-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 var(--accent); }
+      50% { box-shadow: 0 0 0 4px rgba(124,128,240,0.3); }
+    }
+
+    .pipe-line {
+      height: 2px;
+      width: 28px;
+      background: var(--border-md);
+    }
+
+    .pipe-line.done {
+      background: var(--jade);
+      opacity: 0.4;
+    }
+
+    .pipe-label {
+      color: var(--text-2);
+    }
+
+    .pipe-node.active .pipe-label {
+      animation: label-blink 1.8s ease-in-out infinite;
+      color: var(--accent);
+    }
+
+    @keyframes label-blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .pipe-node.next .pipe-dot {
+      border-color: var(--accent);
+      opacity: 0.4;
+      animation: next-pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes next-pulse {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 0.7; }
+    }
+
+    .pipe-node.next .pipe-label {
+      color: var(--accent);
+      opacity: 0.35;
+    }
+
+    /* Backward compatibility mapping */
+    .glass {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+
+    .glass-light {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .mesh-bg { display: none; }
+
+    .glow-green {
+      box-shadow: 0 0 20px -8px rgba(62,201,138,0.3);
+    }
+
+    .glow-blue {
+      box-shadow: 0 0 20px -8px rgba(124,128,240,0.25);
+    }
+
+    .glow-amber {
+      box-shadow: 0 0 20px -8px rgba(224,147,68,0.25);
+    }
+
+    .gradient-border {
+      border-color: rgba(124,128,240,0.2) !important;
+    }
+
+    .cost-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .state-completed {
+      background: var(--jade-dim);
+      color: var(--jade);
+      border: 1px solid rgba(62,201,138,0.2);
+    }
+
+    .state-failed {
+      background: var(--ruby-dim);
+      color: var(--ruby);
+      border: 1px solid rgba(232,85,85,0.2);
+    }
+
+    .state-in-progress {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid rgba(124,128,240,0.2);
+    }
+
+    .state-created {
+      background: rgba(255,255,255,0.04);
+      color: var(--text-2);
+      border: 1px solid var(--border);
+    }
+
+    .state-badge {
+      font-size: 0.7rem;
+      padding: 3px 10px;
+      border-radius: 99px;
+      font-weight: 500;
+    }
+
+    .step-line {
+      position: relative;
+    }
+
+    .step-line::before {
+      content: '';
+      position: absolute;
+      left: 15px;
+      top: 32px;
+      bottom: 0;
+      width: 2px;
+      background: var(--border);
+    }
+
+    .step-line:last-child::before {
+      display: none;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .chat-msg {
+      animation: slideUp 0.3s ease-out;
+    }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+
+    audio { border-radius: 12px; width: 100%; }
+    audio::-webkit-media-controls-panel { background: rgba(16,18,32,0.8); }
+
+    .htmx-indicator { display: none; }
+    .htmx-request .htmx-indicator { display: inline-flex; }
+    .htmx-request.htmx-indicator { display: inline-flex; }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.8); opacity: 1; }
+      100% { transform: scale(2); opacity: 0; }
+    }
+
+    .pulse-live::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      background: rgba(62,201,138,0.4);
+      animation: pulse-ring 1.5s ease-out infinite;
+    }
+  </style>
+</head>
+<body class="text-gray-100 min-h-screen antialiased">
+  <div class="page-bg"></div>
+
+  <nav style="height: 52px; background: rgba(7,8,15,0.85); backdrop-filter: blur(24px); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 50;">
+    <div class="max-w-7xl mx-auto px-6 h-full flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2.5 group">
+        <div style="width: 28px; height: 28px; border-radius: 7px; background: var(--accent); display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 11px; color: white;">
+          AD
+        </div>
+        <span style="font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 600; color: var(--text-1);">AI Documentaries</span>
+      </a>
+      <div class="flex items-center gap-1">
+        <a href="/" style="padding: 7px 12px; border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 13px; color: var(--text-2); transition: all 0.12s; text-decoration: none;" onmouseover="this.style.color='var(--text-1)'; this.style.background='rgba(255,255,255,0.04)';" onmouseout="this.style.color='var(--text-2)'; this.style.background='transparent';">Dashboard</a>
+        <a href="/scripts" style="padding: 7px 12px; border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 13px; color: var(--text-2); transition: all 0.12s; text-decoration: none;" onmouseover="this.style.color='var(--text-1)'; this.style.background='rgba(255,255,255,0.04)';" onmouseout="this.style.color='var(--text-2)'; this.style.background='transparent';">Manus</a>
+        <a href="/settings" style="padding: 7px 12px; border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 13px; color: var(--text-2); transition: all 0.12s; text-decoration: none;" onmouseover="this.style.color='var(--text-1)'; this.style.background='rgba(255,255,255,0.04)';" onmouseout="this.style.color='var(--text-2)'; this.style.background='transparent';">Inställningar</a>
+        <a href="/episodes/new" class="btn-primary" style="margin-left: 8px;">
+          + Ny episod
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-6 py-8">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer style="text-align: center; color: var(--text-3); font-size: 11px; padding: 2rem 0; border-top: 1px solid var(--border); margin-top: 2rem; font-family: 'JetBrains Mono', monospace;">
+    AI Documentaries &mdash; Claude + ElevenLabs
+  </footer>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Cowork episod — AI Documentaries{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-4">Cowork — episod {{ episode_id[:8] }}</h1>
+<div class="glass p-6">
+  <p class="text-slate-400 mb-4">Automatisera uppladdning och publicering.</p>
+  <button hx-post="/cowork/api/upload/{{ episode_id }}" hx-swap="none"
+    class="bg-green-700 hover:bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+    Starta uppladdning
+  </button>
+</div>
+{% endblock %}

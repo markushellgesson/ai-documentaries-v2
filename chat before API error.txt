@@ -1,0 +1,447 @@
+läs igenom de här dokumenten. Planera hur du ska bygga projektet. Gör inget mer än planera. Säg till när du har en plan.
+
+"C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try\Röstbeskrivningar och roller.md"
+"C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try\arkitektur_rev2.md"
+"C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try\EPISODE_SPEC.md"
+"C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try\PROJECT_DESCRIPTION.md"
+"C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try\README.md"
+Läser igenom alla dokument parallellt.
+
+Read C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try\Röstbeskrivningar och roller.md
+Read C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try\arkitektur_rev2.md
+Read C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try\EPISODE_SPEC.md
+Read C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try\PROJECT_DESCRIPTION.md
+Read C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try\README.md
+Låt mig kolla om det finns någon befintlig kod i projektet.
+
+Globpattern: "**/*"
+Found 21 files
+Read C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try\to do and improvements.txt
+Nu har jag läst igenom alla dokument. Här är min plan:
+
+Planöversikt
+Det finns ingen befintlig kod — allt byggs från scratch baserat på specifikationerna. Projektet är en 10-stegs podcast-produktionspipeline med FastAPI-webbgränssnitt.
+
+Byggfaser (sekventiell ordning, parallellism inom varje fas)
+Fas 0 — Projektskelett (allt parallellt)
+pyproject.toml med samtliga beroenden
+start.py + .env.example
+Mappstruktur (src/, tests/, data/, episodes/, resources/)
+Fas 1 — Kärna (allt parallellt)
+config.py — Pydantic Settings, alla env-variabler
+models/episode.py — Episode, PipelineState (state machine-enum)
+models/script.py — Script, Act, Segment, MusicCue
+models/voice.py — CharacterVoiceRequest, VoiceAssignment
+db.py — aiosqlite-repository (CRUD för episoder + voice_assignments + feedback)
+retry.py + api_logger.py
+Fas 2 — Externa klienter (allt parallellt, beroer bara på Fas 1)
+clients/claude.py — structured outputs, kostnadsloggning, tenacity retry
+clients/elevenlabs.py — TTS, Voice Design (eleven_ttv_v3), SFX, delete_voice
+clients/inworld.py — Voice Design, publish, TTS, langCode-mapping
+clients/edge_tts.py — subprocess-wrapper
+clients/music.py — MusicProvider-abstraktion + ElevenLabsMusicProvider + LocalMusicLibrary
+clients/research.py — subprocess-wrapper mot ~/.claude/research-toolkit/tools/research_cli.py
+Fas 3 — Röstsystem + Audio (parallellt, beroer på Fas 2)
+Röster:
+
+voices/analyzer.py — manus → CharacterVoiceRequest[] (EL + Inworld-varianter)
+voices/designer.py — ElevenLabs Voice Design API
+voices/registry.py — VoiceRegistry.assign_all_voices(), per-character lock
+voices/speech_director.py — direct_script() (EL v3 freeform) + direct_script_inworld() (fixed tags)
+Audio:
+
+audio/effects.py — normalize, fade in/out
+audio/mixer.py — miniaudio decode, audioop mix, ducking, 3 outputversioner
+Fas 4 — Pipeline-steg (delvis parallellt, beroer på Fas 2–3)
+Parallellt:
+
+steps/research.py — 5 aspektbaserade frågor → subprocess → research_summary.md
+steps/validate.py — ordantal 70–130%, struktur, en/ett-korrigering
+steps/factcheck.py — Claude jämför manus mot research, auto-fix JSON
+steps/import_script.py — importera externt .txt-manus
+steps/coverimage.py — DALL-E 3-prompt
+steps/translate.py — kulturell bearbetning vid språkbyte
+Mer komplex (kan börja parallellt men beror på att analyzer/speech_director är klara):
+
+steps/script.py — huvud-manusgenerering: outline → 3 akter chunk-vis → hook-selektion; systemprompt varierar per episode_format + tag_mode
+steps/tts.py — paralleliserad TTS-syntes (MAX_TTS_PARALLEL=5), hook-dedup
+steps/soundfx.py — välj 3–6 SFX-moment, Sound Generation API
+steps/music.py — plan_music() → ElevenLabs Music per kategori
+Sist:
+
+steps/mix.py — sammansätter signaturmelodi + intro + tal + SFX + låtar + outro
+Fas 5 — Pipeline Engine (beroer på alla steg)
+pipeline/engine.py — state machine, sekventiell körning, checkpoint-sparning, resume, cost finalization, _step_voices_inworld() inline, _cleanup_episode_voices()
+Fas 6 — Topics + CLI
+topics/suggestions.py — AI-ämnesförslag
+cli.py — typer CLI
+Fas 7 — Webb (beroer på engine)
+main.py — FastAPI app, startup, SSE broadcast
+web/routes.py — alla HTML-routes + API-endpoints (se arkitektur §9)
+web/cowork_routes.py — Cowork-router
+Alla 10 Jinja2-templates (base, dashboard, episode_new, episode_detail, settings, scripts, script_editor, cowork_*)
+TailwindCSS via CDN (glassmorphism-design)
+Fas 8 — Tester
+tests/conftest.py + teststubs per modul
+Parallelliseringsstrategi vid byggandet
+Faserna 0–1 körs sekventiellt (grunden måste finnas). Från Fas 2 kan vi dispatcha upp till 5 implementer-agents parallellt per batch. Kritiska beroenden:
+
+
+Fas 0 → Fas 1 → Fas 2 (6 agents) → Fas 3 (6 agents) → Fas 4 (10 agents i 2 batchar) → Fas 5 → Fas 6+7 parallellt → Fas 8
+Kritiska implementationsrisker
+ElevenLabs v3 vs v2-skillnader — eleven_ttv_v3 stöder inte quality-parametern; TTS v3 stöder inte previous_text/next_text. Måste respekteras i klientkoden.
+Inworld publish-steg — om POST /{id}:publish glöms ger alla karaktärssegment 404.
+Hook-deduplication i TTS — hook-kopior (hook_00 etc.) delar audio_path med originalsegmenten; TTS-steget får inte generera om dem.
+audioop på Python 3.13+ — kräver audioop-lts; måste fångas i pyproject.toml och hanteras i mixer.
+Windows subprocess för edge-tts — måste använda asyncio.to_thread(subprocess.run, ...).
+Jag är klar med planen. Ska jag börja bygga?
+
+Spara planen i ett planeringsdokument. 
+
+läs på vad det skulle innebära om jag körde kommandot "/new-project". Would we benefit from running that command?
+Gör båda parallellt — sparar planen och läser på /new-project.
+
+Agent:Read new-project skill definition
+IN
+Read the skill definition file for "new-project" skill. Look in these locations:
+- C:\Users\Markus\.claude\skills\
+- C:\Users\Markus\Folder for Claude Code projects\skills\.claude\commands\
+- C:\Users\Markus\.claude\commands\
+
+Find any file named "new-project.md" or similar. Read its full contents and return them verbatim. Also check if there are any sub-files or referenced templates. Return the complete content of all relevant files.
+Remote Control is active. View and control this session at https://claude.ai/code/session_01X3r4du2CbPmM7niVXaw89X
+
+Write C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try\PLAN.md
+172 lines
+# AI Documentaries — Byggplan
+
+> Skapad: 2026-05-03  
+> Status: Utkast — ej påbörjat
+
+---
+
+## Bakgrund
+
+"Second try" — helt ny kodbas. Ingen befintlig kod. Alla specifikationer finns i:
+- `arkitektur_rev2.md` — komplett systemarkitektur
+- `EPISODE_SPEC.md` — avsnittsformat och dramaturgi
+- `PROJECT_DESCRIPTION.md` — vision och teknisk stack
+- `Röstbeskrivningar och roller.md` — röstdesign och roller
+
+---
+
+## Faser
+
+### Fas 0 — Projektskelett
+Allt parallellt.
+
+- [ ] `pyproject.toml` med samtliga beroenden
+- [ ] `start.py` + `.env.example`
+- [ ] Mappstruktur (`src/`, `tests/`, `data/`, `episodes/`, `resources/`, `Färdiga manus/`)
+
+### Fas 1 — Kärna (modeller + DB)
+Allt parallellt, beroer på Fas 0.
+
+- [ ] `src/ai_docs/__init__.py`
+- [ ] `src/ai_docs/config.py` — Pydantic Settings, alla env-variabler från Bilaga A i arkitektur_rev2.md
+- [ ] `src/ai_docs/models/episode.py` — `Episode`, `PipelineState` (komplett state machine-enum)
+- [ ] `src/ai_docs/models/script.py` — `Script`, `Act`, `Segment`, `MusicCue`
+- [ ] `src/ai_docs/models/voice.py` — `CharacterVoiceRequest`, `VoiceAssignment`, `MusicPrompt`
+- [ ] `src/ai_docs/db.py` — aiosqlite-repository (CRUD: episoder, voice_assignments, feedback, costs)
+- [ ] `src/ai_docs/retry.py` — tenacity retry-wrappers (exponential backoff)
+- [ ] `src/ai_docs/api_logger.py` — API-anropsloggning till `episodes/{id}/api_log.jsonl`
+
+### Fas 2 — Externa klienter
+Allt parallellt, beroer på Fas 1.
+
+- [ ] `src/ai_docs/clients/claude.py` — structured outputs (Pydantic), kostnadsloggning, retry
+- [ ] `src/ai_docs/clients/elevenlabs.py` — TTS (eleven_v3/ml_v2/turbo), Voice Design (eleven_ttv_v3), SFX, delete_voice; PCM 44100 Hz 16-bit stereo output
+- [ ] `src/ai_docs/clients/inworld.py` — Voice Design + publish + TTS + langCode-mapping (SV_SE, EN_UK etc.)
+- [ ] `src/ai_docs/clients/edge_tts.py` — asyncio.to_thread subprocess-wrapper (Windows-anpassat)
+- [ ] `src/ai_docs/clients/music.py` — `MusicProvider`-abstraktion + `ElevenLabsMusicProvider` + `LocalMusicLibrary`
+- [ ] `src/ai_docs/clients/research.py` — subprocess-wrapper mot `~/.claude/research-toolkit/tools/research_cli.py`
+
+### Fas 3 — Röstsystem + Audio
+Parallellt, beroer på Fas 2.
+
+**Röstsystem:**
+- [ ] `src/ai_docs/voices/analyzer.py` — manus → `CharacterVoiceRequest[]`; `analyze_script_voices` (EL) + `analyze_script_voices_inworld` (IW); emotionsbaserade voice settings
+- [ ] `src/ai_docs/voices/designer.py` — ElevenLabs Voice Design API (eleven_ttv_v3)
+- [ ] `src/ai_docs/voices/registry.py` — `VoiceRegistry.assign_all_voices()`, per-character lock, narrator skip
+- [ ] `src/ai_docs/voices/speech_director.py` — `direct_script()` (EL v3 freeform tags) + `direct_script_inworld()` (fixed tag-lista)
+
+**Audio:**
+- [ ] `src/ai_docs/audio/effects.py` — normalize till -20 dBFS RMS, fade in/out
+- [ ] `src/ai_docs/audio/mixer.py` — miniaudio decode, audioop PCM-mix, ducking (50ms-block), 3 simultana outputversioner
+
+### Fas 4 — Pipeline-steg
+Delvis parallellt, beroer på Fas 2–3.
+
+**Batch 4a (parallellt):**
+- [ ] `src/ai_docs/pipeline/steps/research.py` — 5 aspektbaserade Claude-frågor → subprocess → `research_summary.md` + `sources.json`
+- [ ] `src/ai_docs/pipeline/steps/validate.py` — ordantal 70–130% + expansion, struktur, en/ett-korrigering
+- [ ] `src/ai_docs/pipeline/steps/factcheck.py` — Claude jämför manus mot research; auto-fix JSON; `factcheck_report.md`
+- [ ] `src/ai_docs/pipeline/steps/import_script.py` — importera externt `.txt`-manus från `Färdiga manus/`
+- [ ] `src/ai_docs/pipeline/steps/coverimage.py` — DALL-E 3-prompt → `cover_image_prompt.md`
+- [ ] `src/ai_docs/pipeline/steps/translate.py` — kulturell bearbetning vid språkbyte, namnkonventioner
+
+**Batch 4b (beroer på analyzer + speech_director):**
+- [ ] `src/ai_docs/pipeline/steps/script.py` — outline → 3 akter chunk-vis → hook-selektion (separat API-anrop); systemprompt per `episode_format` + `tag_mode`; aktlängder 25/48/27%
+- [ ] `src/ai_docs/pipeline/steps/tts.py` — paralleliserad syntes (MAX_TTS_PARALLEL=5); hook-dedup (återanvänder audio_path)
+- [ ] `src/ai_docs/pipeline/steps/soundfx.py` — välj 3–6 SFX-moment ur manuset → Sound Generation API → `sound_effects.json`
+- [ ] `src/ai_docs/pipeline/steps/music.py` — `plan_music()` → ElevenLabs Music per kategori (intro/background/transition/outro/song) → `music_tracks.json`
+- [ ] `src/ai_docs/pipeline/steps/mix.py` — sammansätter alla lager → 3 WAV-versioner
+
+### Fas 5 — Pipeline Engine
+Beroer på alla steg (Fas 4).
+
+- [ ] `src/ai_docs/pipeline/engine.py` — state machine, sekventiell körning, checkpoint, resume, cost finalization; `_step_voices_inworld()` inline; `_cleanup_episode_voices()`
+
+### Fas 6 — Topics + CLI
+Parallellt, beroer på Fas 1.
+
+- [ ] `src/ai_docs/topics/suggestions.py` — AI-ämnesförslag
+- [ ] `src/ai_docs/cli.py` — typer CLI (`ai-docs generate --topic ...`)
+
+### Fas 7 — Webbgränssnitt
+Beroer på Fas 5.
+
+- [ ] `src/ai_docs/main.py` — FastAPI app, startup-händelser, SSE broadcast
+- [ ] `src/ai_docs/web/routes.py` — alla HTML-routes + API-endpoints (se arkitektur_rev2.md §9)
+- [ ] `src/ai_docs/web/cowork_routes.py` — Cowork-router
+- [ ] Templates (Jinja2, TailwindCSS via CDN, glassmorphism):
+  - [ ] `base.html`
+  - [ ] `dashboard.html`
+  - [ ] `episode_new.html`
+  - [ ] `episode_detail.html`
+  - [ ] `settings.html`
+  - [ ] `scripts.html`
+  - [ ] `script_editor.html`
+  - [ ] `cowork_dashboard.html`
+  - [ ] `cowork_episode.html`
+  - [ ] `cowork_new.html`
+- [ ] `src/ai_docs/web/static/favicon.svg`
+
+### Fas 8 — Tester
+Byggs löpande, slutförs sist.
+
+- [ ] `tests/conftest.py`
+- [ ] `tests/test_pipeline/` — steg-för-steg-tester
+- [ ] `tests/test_clients/` — mock-baserade klienttester
+- [ ] `tests/test_audio/` — mixer + effects
+- [ ] `tests/test_web/` — route-tester
+
+---
+
+## Parallelliseringsstrategi
+
+```
+Fas 0 (parallellt)
+  ↓
+Fas 1 (parallellt)
+  ↓
+Fas 2 (6 agents parallellt)  +  Fas 3 audio (parallellt med Fas 2)
+  ↓
+Fas 3 röstsystem (beroer på elevenlabs-client)
+  ↓
+Fas 4 batch 4a (6 agents parallellt)
+  ↓
+Fas 4 batch 4b (5 agents parallellt)
+  ↓
+Fas 5 engine (1 agent)
+  ↓
+Fas 6 + Fas 7 (parallellt)
+  ↓
+Fas 8 tester
+```
+
+---
+
+## Kritiska implementationsrisker
+
+| Risk | Konsekvens | Hantering |
+|------|-----------|-----------|
+| ElevenLabs v3 saknar `quality`-param i Voice Design | Crash vid API-anrop | Utelämna parametern i `designer.py` |
+| ElevenLabs v3 TTS saknar `previous_text/next_text` | Försämrad prosodi | Accepterat — dokumenteras |
+| Inworld: publicering glöms → 404 på alla karaktärssegment | Tyst avsnitt | Publicering direkt efter design i engine |
+| Hook-kopior genereras om i TTS | Dubbla API-kostnader | TTS-steget kollar `audio_path` innan syntes |
+| `audioop` borttagen i Python 3.13+ | ImportError | `audioop-lts` i pyproject + platform-check |
+| Windows subprocess för edge-tts | Hänger på await | `asyncio.to_thread(subprocess.run, ...)` |
+
+---
+
+## Nyckelkonstanter (från arkitektur_rev2.md)
+
+```python
+TARGET_RMS         = 3277    # -20 dBFS
+MUSIC_BG_VOL       = 0.10
+MUSIC_BG_DUCK_VOL  = 0.03
+MUSIC_TRANS_VOL    = 0.12
+MUSIC_SONG_VOL     = 0.80
+SFX_VOL            = 0.55
+SEGMENT_PAUSE_MS   = 450
+WORDS_PER_MINUTE   = 150
+ACT_RATIO          = (0.25, 0.48, 0.27)
+MAX_TTS_PARALLEL   = 5
+```
+Globpattern: "**/*new-project*"
+Found 1 file
+Globpattern: "*"
+Found 3 files
+Planen är sparad i PLAN.md. Nu till frågan om /new-project:
+
+Vad /new-project gör
+Kommandot kör 9 steg:
+
+Kartlägger projektets tech stack
+Initierar git + skapar .claude/-mappstruktur
+Skapar en symlink tools/research_cli.py → det globala research-toolkitet
+Genererar .claude/PROJECT.md — projektspecifik kontext för Claude Code
+Skapar projektspecifika agents (t.ex. pipeline-specialist.md)
+Konfigurerar project-hooks i .claude/settings.json (SessionStart + PreCompact)
+Skapar .claude/memory/MEMORY.md — projektminne
+Skapar /pr-kommando
+Verifierar att research-toolkitet fungerar
+Rekommendation: Ja, kör det
+Tre starka skäl:
+
+.claude/PROJECT.md saknas — README refererar explicit till den som "primär kontext för Claude Code-instanser — kritiska API-begränsningar, implementationsmönster, fallgropar". Utan den måste varje ny Claude-session läsa alla fyra spec-dokument om och om igen. Med den har varje session en komprimerad kontext på 30 rader.
+
+Projektet är inte ett git-repo — /new-project kör git init. Det behövs oavsett.
+
+Session-hooks — SessionStart-hooken visar git status + head -30 .claude/PROJECT.md varje gång en session öppnas. Sparar token och ger direkt orientering vid varje arbetspass.
+
+Vad som är mindre relevant för detta projekt:
+
+Research-symlinken: Projektet anropar redan toolkitet direkt via subprocess med fullständig sökväg — symlinken är praktisk för manuell testning men inte kritisk.
+Projektspecifika agents: Kan vara värda att skapa (t.ex. pipeline-specialist, audio-specialist) men det är inte /new-project-kommandots starka suit — det ger generiska agent-templates.
+Kör /new-project, men säg sedan till mig att fylla i .claude/PROJECT.md med det som faktiskt är kritiskt för det här projektet — ElevenLabs v3-begränsningar, Inworld publish-steget, hook-dedup, audioop-varianten — istället för det generiska innehållet kommandot genererar automatiskt.
+
+c:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try\PLAN.md
+Kan jag göra allt detta i en prompt till dig?
+
+"Kör /new-project, men säg sedan till mig att fylla i .claude/PROJECT.md med det som faktiskt är kritiskt för det här projektet — ElevenLabs v3-begränsningar, Inworld publish-steget, hook-dedup, audioop-varianten — istället för det generiska innehållet kommandot genererar automatiskt."
+Ja. Ge mig bara ett meddelande i stil med:
+
+"Kör /new-project och fyll sedan i .claude/PROJECT.md med projektspecifikt innehåll — ElevenLabs v3-begränsningar, Inworld publish-steget, hook-dedup, audioop."
+
+Jag kör /new-project, och direkt efteråt skriver jag över den genererade PROJECT.md med korrekt innehåll baserat på specifikationerna jag redan läst. Allt i en körning.
+
+Kör /new-project och fyll sedan i .claude/PROJECT.md med projektspecifikt innehåll — ElevenLabs v3-begränsningar, Inworld publish-steget, hook-dedup, audioop.
+
+bygg sedan projektet utan att fråga mig frågor. Stoppa inte för att be om tillstånd. Fortsätt tills du är klar!
+new-project skill
+Update Todos
+
+new-project: git init + skapa .claude/-mappstruktur
+
+new-project: länka research toolkit
+
+new-project: skriva .claude/PROJECT.md med projektspecifikt innehåll
+
+new-project: skapa projektspecifika agents (pipeline, audio)
+
+new-project: konfigurera hooks + memory + pr-kommando
+
+Fas 0: pyproject.toml + start.py + .env.example + mappstruktur
+
+Fas 1: config.py + models + db.py + retry.py + api_logger.py
+
+Fas 2: Externa klienter (claude, elevenlabs, inworld, edge_tts, music, research)
+
+Fas 3a: Röstsystem (analyzer, designer, registry, speech_director)
+
+Fas 3b: Audio (effects.py + mixer.py)
+
+Fas 4a: Pipeline steg — research, validate, factcheck, import_script, coverimage, translate
+
+Fas 4b: Pipeline steg — script, tts, soundfx, music, mix
+
+Fas 5: Pipeline engine (state machine + orchestration)
+
+Fas 6+7: topics/suggestions.py + CLI + FastAPI web + templates
+
+Fas 8: Tests (conftest + stubs)
+Bash Git init + skapa .claude/-mappstruktur
+IN
+cd "C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try" && git init && mkdir -p .claude/agents .claude/commands .claude/memory .claude/hooks
+
+OUT
+Initialized empty Git repository in C:/Users/Markus/Folder for Claude Code projects/AI Documentaries - second try/.git/
+Update Todos
+
+new-project: git init + skapa .claude/-mappstruktur
+
+new-project: länka research toolkit
+
+new-project: skriva .claude/PROJECT.md med projektspecifikt innehåll
+
+new-project: skapa projektspecifika agents (pipeline, audio)
+
+new-project: konfigurera hooks + memory + pr-kommando
+
+Fas 0: pyproject.toml + start.py + .env.example + mappstruktur
+
+Fas 1: config.py + models + db.py + retry.py + api_logger.py
+
+Fas 2: Externa klienter (claude, elevenlabs, inworld, edge_tts, music, research)
+
+Fas 3a: Röstsystem (analyzer, designer, registry, speech_director)
+
+Fas 3b: Audio (effects.py + mixer.py)
+
+Fas 4a: Pipeline steg — research, validate, factcheck, import_script, coverimage, translate
+
+Fas 4b: Pipeline steg — script, tts, soundfx, music, mix
+
+Fas 5: Pipeline engine (state machine + orchestration)
+
+Fas 6+7: topics/suggestions.py + CLI + FastAPI web + templates
+
+Fas 8: Tests (conftest + stubs)
+Bash Kopiera research_cli.py till tools/
+IN
+cd "C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - second try" && mkdir -p tools && cp "$HOME/.claude/research-toolkit/tools/research_cli.py" tools/research_cli.py 2>/dev/null && echo "Copied" || echo "Not found — skipping"
+
+OUT
+Copied
+Update Todos
+
+new-project: git init + skapa .claude/-mappstruktur
+
+new-project: länka research toolkit
+
+new-project: skriva .claude/PROJECT.md med projektspecifikt innehåll
+
+new-project: skapa projektspecifika agents (pipeline, audio)
+
+new-project: konfigurera hooks + memory + pr-kommando
+
+Fas 0: pyproject.toml + start.py + .env.example + mappstruktur
+
+Fas 1: config.py + models + db.py + retry.py + api_logger.py
+
+Fas 2: Externa klienter (claude, elevenlabs, inworld, edge_tts, music, research)
+
+Fas 3a: Röstsystem (analyzer, designer, registry, speech_director)
+
+Fas 3b: Audio (effects.py + mixer.py)
+
+Fas 4a: Pipeline steg — research, validate, factcheck, import_script, coverimage, translate
+
+Fas 4b: Pipeline steg — script, tts, soundfx, music, mix
+
+Fas 5: Pipeline engine (state machine + orchestration)
+
+Fas 6+7: topics/suggestions.py + CLI + FastAPI web + templates
+
+Fas 8: Tests (conftest + stubs)
+Nu skriver jag PROJECT.md med projektspecifikt innehåll.
+
+API Error: Stream idle timeout - partial response received
+
+försök igen
+API Error: Stream idle timeout - partial response received
+
+försök igen
+API Error: Stream idle timeout - partial response received

@@ -1,0 +1,28 @@
+# Environment
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pycache
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Data and episodes (local production output)
+data/
+episodes/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+error.txt

@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(schedule)",
+      "Skill(schedule:*)",
+      "Bash(dir /b src\\\\ai_docs\\\\voices)",
+      "Bash(dir \"C:\\\\Users\\\\Markus\\\\Folder for Claude Code projects\\\\AI Documentaries - second try\\\\src\\\\ai_docs\\\\pipeline\" /b)"
+    ],
+    "additionalDirectories": [
+      "C:\\Users\\Markus\\.claude\\projects\\c--Users-Markus-Folder-for-Claude-Code-projects-AI-Documentaries---second-try"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '=== SESSION START ===' && echo 'Date:' $(date '+%Y-%m-%d %H:%M') && echo '' && echo '=== GIT STATUS ===' && git status --short 2>/dev/null && echo '' && echo 'Branch:' $(git branch --show-current 2>/dev/null) && echo 'Latest commit:' $(git log --oneline -1 2>/dev/null || echo 'No commits yet') && echo '' && echo '=== READY ==='"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "auto",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cp .claude/memory/MEMORY.md .claude/memory/MEMORY.backup.md 2>/dev/null; echo 'Memory backed up'",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}

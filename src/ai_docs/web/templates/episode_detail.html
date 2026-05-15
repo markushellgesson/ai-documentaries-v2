@@ -1,0 +1,1043 @@
+{% extends "base.html" %}
+{% block title %}{{ episode.topic }} — AI Documentaries{% endblock %}
+{% block content %}
+
+<!-- Header -->
+<div class="mb-6">
+  <a href="/" style="font-size: 11px; color: var(--text-2); text-decoration: none; display: inline-block; margin-bottom: 12px; transition: color 0.12s;" onmouseover="this.style.color='var(--text-1)';" onmouseout="this.style.color='var(--text-2)';">&larr; Tillbaka till dashboard</a>
+  <div class="flex items-start justify-between">
+    <div style="flex: 1;">
+      <h1 class="page-title" style="margin-bottom: 12px;">{{ episode.topic }}</h1>
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+        <span class="state-pill state-pill-created" style="font-size: 11px;">{{ episode.language.upper() }}</span>
+        <span style="font-size: 11px; font-family: 'JetBrains Mono', monospace; color: var(--text-2);">{{ episode.target_length_minutes }} min</span>
+        <span style="font-size: 11px; font-family: 'JetBrains Mono', monospace; color: var(--text-2);">{{ episode.tts_provider }}</span>
+        <span style="font-size: 11px; font-family: 'JetBrains Mono', monospace; color: var(--text-2);">{{ episode.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+      </div>
+    </div>
+
+    <div id="state-badge-wrap">
+      {% if episode.state == 'completed' %}
+      <span class="state-pill state-pill-done glow-green" style="padding: 8px 16px; font-size: 12px;">Klar</span>
+      {% elif episode.state == 'failed' %}
+      <span id="state-badge" class="state-pill state-pill-failed" style="padding: 8px 16px; font-size: 12px;">Misslyckad</span>
+      {% elif episode.state == 'created' %}
+      <span id="state-badge" class="state-pill state-pill-created" style="padding: 8px 16px; font-size: 12px;">Ej startad</span>
+      {% else %}
+      <span id="state-badge" class="state-pill state-pill-running" style="padding: 8px 16px; font-size: 12px; display: flex; align-items: center; gap: 8px;">
+        <svg style="width: 14px; height: 14px;" class="animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+        {{ episode.state.replace('_', ' ').title() }}
+      </span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Pipeline visualization -->
+{% set pipeline_def = [
+  ('research','Research'), ('script','Manus'), ('validate','Validering'),
+  ('factcheck','Faktakoll'), ('voices','Röster'), ('tts','TTS'),
+  ('sfx','SFX'), ('music','Musik'), ('mix','Mix'), ('export','Export')
+] %}
+{% set _running_map = {
+  'researching':'research','scripting':'script','validating':'validate',
+  'fact_checking':'factcheck','generating_voices':'voices','generating_tts':'tts',
+  'generating_sfx':'sfx','generating_music':'music','mixing_audio':'mix','exporting':'export'
+} %}
+{% set step_done = {} %}
+{% for step in steps %}{% if step.status == 'completed' %}{% set _ = step_done.update({step.step: true}) %}{% endif %}{% endfor %}
+{% set active_step = _running_map.get(episode.state, '') %}
+{% set active_idx = -1 %}
+{% for key, label in pipeline_def %}{% if key == active_step %}{% set active_idx = loop.index0 %}{% endif %}{% endfor %}
+
+<div class="glass rounded-2xl p-6 mb-6">
+  <div class="label mb-4">Pipeline</div>
+  <div style="display: flex; gap: 8px;">
+    {% for key, label in pipeline_def %}
+      {% set is_done = step_done.get(key) %}
+      {% set is_active = (key == active_step) %}
+      {% set is_failed = (episode.state == 'failed' and key == active_step) %}
+      {% set is_next = (active_idx >= 0 and loop.index0 == active_idx + 1) %}
+
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; flex: 1;">
+        <div class="pipe-node {% if is_done %}done{% elif is_active %}active{% elif is_failed %}failed{% elif is_next %}next{% endif %}">
+          <div class="pipe-dot" title="{{ label }}"></div>
+        </div>
+        <span class="pipe-label {% if is_active %}active{% elif is_next %}next{% endif %}" style="font-size: 11px; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.05em; text-align: center; white-space: nowrap;">{{ label }}</span>
+      </div>
+
+      {% if not loop.last %}
+      <div class="pipe-line {% if is_done %}done{% endif %}" style="align-self: center; margin-top: -20px;"></div>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Production configuration display -->
+<div class="glass rounded-2xl p-6 mb-6">
+  <details>
+    <summary class="label" style="cursor: pointer; display: flex; align-items: center; gap: 8px;">
+      <svg style="width: 14px; height: 14px; color: var(--text-2); transform: rotate(-90deg); transition: transform 0.2s;" class="details-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      Produktionsval
+    </summary>
+    <div class="space-y-2 mt-4" style="padding-left: 22px;">
+
+      {% if episode.topic %}
+      <div style="display: flex; justify-content: space-between; padding: 6px 0;">
+        <span style="color: var(--text-2); font-size: 11px;">Ämne</span>
+        <span style="color: var(--text-1); font-size: 11px; text-align: right;">{{ episode.topic }}</span>
+      </div>
+      {% endif %}
+
+      {% if episode.language %}
+      <div style="display: flex; justify-content: space-between; padding: 6px 0;">
+        <span style="color: var(--text-2); font-size: 11px;">Språk</span>
+        <span style="color: var(--text-1); font-size: 11px;">{{ {'sv':'Svenska','en':'English','de':'Deutsch','fr':'Français','es':'Español','it':'Italiano','nl':'Nederlands','pl':'Polski','fi':'Suomi'}.get(episode.language, episode.language.upper()) }}</span>
+      </div>
+      {% endif %}
+
+      {% if episode.target_length_minutes %}
+      <div style="display: flex; justify-content: space-between; padding: 6px 0;">
+        <span style="color: var(--text-2); font-size: 11px;">Längd</span>
+        <span style="color: var(--text-1); font-size: 11px;">{{ episode.target_length_minutes }} min</span>
+      </div>
+      {% endif %}
+
+      {% if episode.episode_format %}
+      <div style="display: flex; justify-content: space-between; padding: 6px 0;">
+        <span style="color: var(--text-2); font-size: 11px;">Format</span>
+        <span style="color: var(--text-1); font-size: 11px;">{{ {'narrative_dramatic':'Narrativ dramatisk','factual_educational':'Faktabaserat','mixed':'Blandat'}.get(episode.episode_format, episode.episode_format) }}</span>
+      </div>
+      {% endif %}
+
+      <div style="border-top: 1px solid var(--border); margin: 8px 0;"></div>
+
+      {% if episode.tts_provider %}
+      <div style="display: flex; justify-content: space-between; padding: 6px 0;">
+        <span style="color: var(--text-2); font-size: 11px;">TTS-leverantör</span>
+        <span style="color: var(--text-1); font-size: 11px;">{{ {'elevenlabs':'ElevenLabs','edge_tts':'Edge TTS','inworld':'Inworld AI'}.get(episode.tts_provider, episode.tts_provider) }}</span>
+      </div>
+      {% endif %}
+
+      {% if episode.tts_provider == 'elevenlabs' and episode.elevenlabs_model %}
+      <div style="display: flex; justify-content: space-between; padding: 6px 0;">
+        <span style="color: var(--text-2); font-size: 11px;">ElevenLabs-modell</span>
+        <span style="color: var(--text-1); font-size: 11px;">{{ {'eleven_v3':'v3 (bäst kvalitet)','eleven_multilingual_v2':'Multilingual v2','eleven_turbo_v2_5':'Turbo v2.5'}.get(episode.elevenlabs_model, episode.elevenlabs_model) }}</span>
+      </div>
+      {% endif %}
+
+      {% if episode.tts_provider == 'inworld' and episode.inworld_model %}
+      <div style="display: flex; justify-content: space-between; padding: 6px 0;">
+        <span style="color: var(--text-2); font-size: 11px;">Inworld-modell</span>
+        <span style="color: var(--text-1); font-size: 11px;">{{ episode.inworld_model }}</span>
+      </div>
+      {% endif %}
+
+      {% if episode.tts_provider == 'edge_tts' %}
+      <div style="display: flex; justify-content: space-between; padding: 6px 0;">
+        <span style="color: var(--text-2); font-size: 11px;">Edge TTS</span>
+        <span style="color: var(--text-1); font-size: 11px;">Automatiskt val baserat på språk</span>
+      </div>
+      {% endif %}
+
+      <div style="border-top: 1px solid var(--border); margin: 8px 0;"></div>
+
+      <div style="display: flex; justify-content: space-between; padding: 6px 0;">
+        <span style="color: var(--text-2); font-size: 11px;">Bakgrundsmusik</span>
+        <span style="color: var(--text-1); font-size: 11px;">{{ 'Ja' if episode.include_music else 'Nej' }}</span>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; padding: 6px 0;">
+        <span style="color: var(--text-2); font-size: 11px;">Låtar</span>
+        <span style="color: var(--text-1); font-size: 11px;">{% if episode.include_songs %}Ja{% if episode.num_songs %} ({{ episode.num_songs }} st){% else %} (AI väljer){% endif %}{% else %}Nej{% endif %}</span>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; padding: 6px 0;">
+        <span style="color: var(--text-2); font-size: 11px;">Ljudeffekter (SFX)</span>
+        <span style="color: var(--text-1); font-size: 11px;">{{ 'Ja' if episode.include_sfx else 'Nej' }}</span>
+      </div>
+
+      <div style="border-top: 1px solid var(--border); margin: 8px 0;"></div>
+
+      {% if episode.run_mode %}
+      <div style="display: flex; justify-content: space-between; padding: 6px 0;">
+        <span style="color: var(--text-2); font-size: 11px;">Körläge</span>
+        <span style="color: var(--text-1); font-size: 11px;">{{ 'Kör allt automatiskt' if episode.run_mode == 'auto' else 'Steg för steg' }}</span>
+      </div>
+      {% endif %}
+
+      {% if episode.chat_context %}
+      <div style="border-top: 1px solid var(--border); margin: 8px 0;"></div>
+      <div style="padding: 6px 0;">
+        <details>
+          <summary style="color: var(--text-2); font-size: 11px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+            <svg style="width: 10px; height: 10px; transform: rotate(-90deg); transition: transform 0.2s;" class="details-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            Produktionsförslag
+          </summary>
+          <div style="margin-top: 8px; padding: 8px; background: rgba(255,255,255,0.02); border-radius: 8px; max-height: 12rem; overflow-y: auto;">
+            <p style="font-size: 11px; color: var(--text-1); white-space: pre-wrap; line-height: 1.5;">{{ episode.chat_context }}</p>
+          </div>
+        </details>
+      </div>
+      {% endif %}
+
+    </div>
+  </details>
+</div>
+
+<style>
+details[open] .details-icon {
+  transform: rotate(0deg) !important;
+}
+</style>
+
+<!-- Error message -->
+{% if episode.error_message %}
+<div class="glass rounded-2xl p-5 mb-6" style="border-color: rgba(232,85,85,0.2);">
+  <div class="flex items-start gap-3">
+    <svg style="width: 18px; height: 18px; color: var(--ruby); flex-shrink: 0; margin-top: 2px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
+    <p style="font-size: 13px; color: var(--ruby);">{{ episode.error_message }}</p>
+  </div>
+</div>
+{% endif %}
+
+<!-- Advance control (checkpoint states) -->
+{% if can_advance %}
+<div class="glass rounded-2xl p-5 mb-6 gradient-border">
+  <div class="flex items-center justify-between">
+    <div>
+      <div class="flex items-center gap-2 mb-1">
+        <svg style="width: 18px; height: 18px; color: var(--amber);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <h3 style="font-size: 13px; font-weight: 600; color: var(--text-1);">{{ step_label }}</h3>
+      </div>
+      <p style="font-size: 11px; color: var(--text-2);">Välj nästa steg i produktionen</p>
+    </div>
+    <div class="flex gap-2 flex-wrap">
+      {% if episode.script_path %}
+      <a href="/episodes/{{ episode.id }}/edit-script" class="btn-secondary">
+        <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        Redigera manus
+      </a>
+      {% endif %}
+      <button onclick="runNextStep()" id="btn-next-step" class="btn-primary">
+        <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
+        {{ next_step_label }}
+      </button>
+      <button onclick="runAllRemaining()" id="btn-run-all" class="btn-primary" style="background: linear-gradient(135deg, var(--accent) 0%, #9b7ef8 100%);">
+        <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        Kör allt
+      </button>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Retry button for failed -->
+{% if episode.state == 'failed' %}
+<div class="glass rounded-2xl p-5 mb-6 flex items-center gap-4">
+  <svg style="width: 18px; height: 18px; color: var(--ruby); flex-shrink: 0;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+  <div style="flex: 1;">
+    <p style="font-size: 13px; font-weight: 600; color: var(--text-1);">Pipeline misslyckades</p>
+    <p style="font-size: 11px; color: var(--text-2);">Systemet återupptar från senaste checkpoint</p>
+  </div>
+  <div id="retry-slot">
+    <form method="post" action="/episodes/{{ episode.id }}/retry">
+      <button type="submit" class="btn-primary">
+        <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        Försök igen
+      </button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<!-- 2-column layout -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+  <!-- LEFT column (main content) -->
+  <div class="lg:col-span-2 space-y-6">
+
+    <!-- Live Progress (during production or SSE log) -->
+    {% if is_running %}
+    <div class="glass rounded-2xl p-6 gradient-border">
+      <div class="flex items-center gap-3 mb-4">
+        <span class="relative flex h-3 w-3">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style="background: var(--accent);"></span>
+          <span class="relative inline-flex rounded-full h-3 w-3" style="background: var(--accent);"></span>
+        </span>
+        <h2 style="font-size: 13px; font-weight: 600; color: var(--text-1);">Producerar...</h2>
+      </div>
+      <!-- Progress bar -->
+      <div class="mb-3">
+        <div class="flex justify-between text-xs mb-1.5">
+          <span id="pb-label" style="color: var(--text-1);">Startar pipeline...</span>
+          <span id="pb-pct" class="cost-value" style="color: var(--text-2);">0%</span>
+        </div>
+        <div style="width: 100%; border-radius: 99px; height: 8px; overflow: hidden; background: rgba(255,255,255,0.08);">
+          <div id="pb-bar" style="height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent) 0%, #9b7ef8 100%); transition: width 0.7s; width: 0%;"></div>
+        </div>
+      </div>
+      <div id="live-step" style="font-size: 11px; color: var(--text-2); margin-top: 8px;"></div>
+    </div>
+    {% endif %}
+
+    <!-- SSE log (non-running, non-completed/failed states show this initially) -->
+    {% if episode.state not in ('completed', 'failed', 'created') or is_running %}
+    <div id="progress-log" class="glass rounded-2xl p-4 mono max-h-48 overflow-y-auto" style="font-size: 11px; color: var(--text-2); {% if not is_running %}display:none;{% endif %}">
+      <span style="color: var(--text-3);">Ansluter till statusström...</span>
+    </div>
+    {% endif %}
+
+    <!-- Research Summary -->
+    {% if research_summary %}
+    <div class="glass rounded-2xl p-6">
+      <h2 class="label mb-4">Research</h2>
+      <div style="font-size: 13px; color: var(--text-1); max-height: 24rem; overflow-y: auto; white-space: pre-wrap; line-height: 1.6; padding-right: 8px;">{{ research_summary }}</div>
+    </div>
+    {% endif %}
+
+    <!-- Audio Player -->
+    {% if episode.audio_path %}
+    <div class="glass rounded-2xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="label">Lyssna</h2>
+        <a href="/episodes/{{ episode.id }}/audio" download style="font-size: 11px; color: var(--accent); text-decoration: none; display: flex; align-items: center; gap: 4px; transition: color 0.12s;" onmouseover="this.style.color='var(--text-1)';" onmouseout="this.style.color='var(--accent)';">
+          <svg style="width: 12px; height: 12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Ladda ner
+        </a>
+      </div>
+      <audio controls preload="metadata" class="w-full">
+        <source src="/episodes/{{ episode.id }}/audio" type="audio/wav">
+      </audio>
+      {% if episode.duration_seconds > 0 %}
+      <p style="font-size: 11px; color: var(--text-2); margin-top: 8px;">Längd: {{ (episode.duration_seconds / 60)|int }} min {{ (episode.duration_seconds % 60)|int }} s</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Shownotes -->
+    {% if shownotes_html %}
+    <div class="glass rounded-2xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="label">Shownotes</h2>
+        <button onclick="copyShownotes()" style="font-size: 11px; color: var(--text-2); background: transparent; border: none; cursor: pointer; display: flex; align-items: center; gap: 4px; transition: color 0.12s;" onmouseover="this.style.color='var(--text-1)';" onmouseout="this.style.color='var(--text-2)';">
+          <svg style="width: 12px; height: 12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+          Kopiera
+        </button>
+      </div>
+      <div style="max-height: 30rem; overflow-y: auto; padding-right: 8px;">{{ shownotes_html|safe }}</div>
+      <textarea id="shownotes-raw" class="hidden">{{ shownotes }}</textarea>
+    </div>
+    <script>
+    function copyShownotes() {
+      navigator.clipboard.writeText(document.getElementById('shownotes-raw').value).then(() => {
+        const btn = event.target.closest('button');
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<svg style="width:12px;height:12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg> Kopierat!';
+        setTimeout(() => btn.innerHTML = orig, 2000);
+      });
+    }
+    </script>
+    {% endif %}
+
+    <!-- Script preview -->
+    {% if script %}
+    <div class="glass rounded-2xl p-6">
+      <h2 class="label mb-4">{{ script.title or "Manus" }}</h2>
+      <div style="max-height: 70vh; overflow-y: auto; padding-right: 8px;">
+        {% for act in script.acts %}
+        <div class="mb-6">
+          <p class="label mb-3" style="color: var(--accent);">Akt {{ act.number }} — {{ act.title }}</p>
+          {% for seg in act.segments %}
+          <div class="mb-3">
+            <span style="font-size: 12px; font-weight: 600; color: var(--amber);">{{ seg.speaker }}</span>
+            <p style="font-size: 14px; color: var(--text-1); line-height: 1.7; margin-top: 4px;">{{ seg.text }}</p>
+          </div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+      {% if episode.script_path %}
+      <a href="/episodes/{{ episode.id }}/edit-script" style="margin-top: 16px; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--accent); text-decoration: none; transition: color 0.12s;" onmouseover="this.style.color='var(--text-1)';" onmouseout="this.style.color='var(--accent)';">
+        <svg style="width: 12px; height: 12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        Redigera fullständigt manus
+      </a>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Körschema (mix timeline from script) -->
+    {% if mix_timeline %}
+    <div class="glass rounded-2xl p-6">
+      <h2 class="label mb-4">Körschema</h2>
+      <div class="space-y-0.5">
+        {% for entry in mix_timeline %}
+        {% if entry.type == 'act' %}
+        <div style="padding-top: 12px; padding-bottom: 4px; {% if loop.first %}padding-top: 0;{% endif %}">
+          <span class="label" style="color: var(--accent);">{{ entry.label }}</span>
+        </div>
+        {% else %}
+        <div class="flex gap-3 items-start py-1.5 group" style="border-bottom: 1px solid rgba(255,255,255,0.02);">
+          <span class="mono" style="font-size: 9px; color: var(--text-3); width: 80px; flex-shrink: 0; margin-top: 2px;">{{ entry.id }}</span>
+          <div style="flex: 1; min-width: 0;">
+            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 2px;">
+              <span style="font-size: 11px; color: var(--accent); flex-shrink: 0;">{{ entry.speaker }}</span>
+              {% if entry.is_song_break %}
+              <span style="font-size: 9px; background: rgba(139,92,246,0.15); color: #c4b5fd; border: 1px solid rgba(139,92,246,0.2); padding: 1px 4px; border-radius: 3px;">song break</span>
+              {% endif %}
+              {% if entry.has_bg_music %}
+              <span style="font-size: 9px; background: rgba(6,182,212,0.15); color: #67e8f9; border: 1px solid rgba(6,182,212,0.2); padding: 1px 4px; border-radius: 3px;">musik</span>
+              {% endif %}
+              {% if entry.music_cue %}
+              <span style="font-size: 9px; background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(224,147,68,0.2); padding: 1px 4px; border-radius: 3px;" title="{{ entry.music_cue }}">♪ cue</span>
+              {% endif %}
+              {% if entry.sfx %}
+              <span style="font-size: 9px; background: var(--jade-dim); color: var(--jade); border: 1px solid rgba(62,201,138,0.2); padding: 1px 4px; border-radius: 3px;">SFX</span>
+              {% endif %}
+            </div>
+            <p style="font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ entry.text }}{% if entry.text|length >= 120 %}…{% endif %}</p>
+          </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- TTS-segment: lyssna och kör om enskilda segment -->
+    {% if tts_segments %}
+    <details class="glass rounded-2xl p-0 overflow-hidden" open>
+      <summary style="padding: 16px 24px; cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; transition: background 0.12s;" onmouseover="this.style.background='rgba(255,255,255,0.02)';" onmouseout="this.style.background='transparent';">
+        <span class="label">TTS-segment — lyssna &amp; kör om</span>
+        <span style="font-size: 11px; color: var(--text-3);">{{ tts_segments | length }} segment</span>
+      </summary>
+      <div style="padding: 0 24px 20px; border-top: 1px solid var(--border);">
+        <p style="font-size: 11px; color: var(--text-3); margin: 12px 0 8px;">Klicka på Kör om för att generera om ett enskilt segment med samma röst.</p>
+        <div>
+          {% set ns = namespace(current_act="") %}
+          {% for seg in tts_segments %}
+            {% set act_prefix = seg.id.split('_seg')[0] if '_seg' in seg.id else '' %}
+            {% if act_prefix and act_prefix != ns.current_act %}
+              {% set ns.current_act = act_prefix %}
+              <div style="padding: 10px 0 4px; margin-top: 6px;">
+                <span style="font-size: 10px; color: var(--accent); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">{{ act_prefix.replace('_', ' ').replace('act', 'Akt ') }}</span>
+              </div>
+            {% endif %}
+            {% include "partials/tts_segment.html" %}
+          {% endfor %}
+        </div>
+      </div>
+    </details>
+    {% endif %}
+
+    <!-- Produktionslogg (pipeline steps — collapsible) -->
+    {% if steps %}
+    <details class="glass rounded-2xl p-0 overflow-hidden">
+      <summary style="padding: 16px 24px; cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; transition: background 0.12s;" onmouseover="this.style.background='rgba(255,255,255,0.02)';" onmouseout="this.style.background='transparent';">
+        <span class="label">Produktionslogg</span>
+        <svg style="width: 14px; height: 14px; color: var(--text-2);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      </summary>
+      <div style="padding: 0 24px 20px; border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-direction: column; gap: 0;">
+        {% for step in steps %}
+        <div class="step-line flex gap-4 pb-4">
+          <div style="flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.04); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; z-index: 10;">
+            {% if step.status == 'completed' %}
+            <svg style="width: 14px; height: 14px; color: var(--jade);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+            {% elif step.status == 'failed' %}
+            <svg style="width: 14px; height: 14px; color: var(--ruby);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            {% elif step.status == 'running' %}
+            <svg style="width: 12px; height: 12px; color: var(--accent);" class="animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+            {% else %}
+            <div style="width: 6px; height: 6px; border-radius: 50%; background: var(--text-3);"></div>
+            {% endif %}
+          </div>
+          <div style="padding-top: 4px; flex: 1; min-width: 0;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <span class="mono" style="font-size: 12px; color: var(--text-1);">{{ step.step }}</span>
+              {% if step.duration_seconds %}<span style="font-size: 11px; color: var(--text-2);">{{ "%.1f"|format(step.duration_seconds) }}s</span>{% endif %}
+              {% set step_cost = (step.cost_claude_usd or 0) + (step.cost_elevenlabs_usd or 0) + (step.cost_inworld_usd or 0) + (step.cost_music_usd or 0) %}
+              {% if step_cost > 0 %}<span class="cost-value" style="font-size: 11px; color: var(--text-2);">${{ "%.4f"|format(step_cost) }}</span>{% endif %}
+            </div>
+            {% if step.message %}
+            <div style="font-size: 11px; color: var(--text-2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ step.message }}</div>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
+
+    <!-- Music tracks (interactive) -->
+    {% if music_tracks %}
+    <div class="glass rounded-2xl p-6">
+      <h2 class="label mb-4">Bakgrundsmusik</h2>
+      <div id="music-tracks-container">
+        {% for track in music_tracks %}
+          {% include "partials/music_track.html" %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Sound effects (interactive) -->
+    {% if sound_effects %}
+    <div class="glass rounded-2xl p-6">
+      <h2 class="label mb-4">Ljudeffekter</h2>
+      <div id="sfx-tracks-container">
+        {% for track in sound_effects %}
+          {% include "partials/sfx_track.html" %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Image prompt (future feature placeholder) -->
+    {% if episode.image_prompt %}
+    <div class="glass rounded-2xl p-6">
+      <h2 class="label mb-4">Bildprompt</h2>
+      <pre style="font-size: 11px; color: var(--text-1); white-space: pre-wrap; font-family: 'JetBrains Mono', monospace; line-height: 1.6;">{{ episode.image_prompt }}</pre>
+    </div>
+    {% endif %}
+
+    <!-- Step timings (future feature placeholder) -->
+    {% if episode.step_timings %}
+    <div class="glass rounded-2xl p-6">
+      <h2 class="label mb-4">Produktionstider</h2>
+      <div class="space-y-2">
+        {% for step_name, timing in episode.step_timings.items() %}
+        <div style="display: flex; justify-content: space-between; font-size: 11px;">
+          <span style="color: var(--text-2);">{{ step_name }}</span>
+          <span style="color: var(--text-1); font-family: 'JetBrains Mono', monospace;">{{ "%.1f"|format(timing.duration_seconds or 0) }}s</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div><!-- end left column -->
+
+  <!-- RIGHT column (sidebar) -->
+  <div class="space-y-6">
+
+    <!-- Cost breakdown -->
+    <div class="glass rounded-2xl p-6">
+      <h2 class="label mb-4">Kostnad</h2>
+      <div class="num-display cost-value mb-4" style="font-size: 2rem;">${{ "%.4f"|format(episode.total_cost_usd) }}</div>
+      <div class="space-y-3">
+        <div class="flex justify-between items-center">
+          <div class="flex items-center gap-2">
+            <div style="width: 6px; height: 6px; border-radius: 50%; background: #c4b5fd;"></div>
+            <span style="font-size: 11px; color: var(--text-2);">Claude API</span>
+          </div>
+          <span class="cost-value" style="font-size: 11px; color: var(--text-1);">${{ "%.4f"|format(episode.cost_claude_usd) }}</span>
+        </div>
+        <div class="flex justify-between items-center">
+          <div class="flex items-center gap-2">
+            <div style="width: 6px; height: 6px; border-radius: 50%; background: #60a5fa;"></div>
+            <span style="font-size: 11px; color: var(--text-2);">ElevenLabs</span>
+          </div>
+          <span class="cost-value" style="font-size: 11px; color: var(--text-1);">${{ "%.4f"|format(episode.cost_elevenlabs_usd) }}</span>
+        </div>
+        {% if episode.cost_inworld_usd > 0 %}
+        <div class="flex justify-between items-center">
+          <div class="flex items-center gap-2">
+            <div style="width: 6px; height: 6px; border-radius: 50%; background: #5eead4;"></div>
+            <span style="font-size: 11px; color: var(--text-2);">Inworld TTS</span>
+          </div>
+          <span class="cost-value" style="font-size: 11px; color: var(--text-1);">${{ "%.4f"|format(episode.cost_inworld_usd) }}</span>
+        </div>
+        {% endif %}
+        {% if episode.cost_music_usd > 0 %}
+        <div class="flex justify-between items-center">
+          <div class="flex items-center gap-2">
+            <div style="width: 6px; height: 6px; border-radius: 50%; background: #67e8f9;"></div>
+            <span style="font-size: 11px; color: var(--text-2);">Musik</span>
+          </div>
+          <span class="cost-value" style="font-size: 11px; color: var(--text-1);">${{ "%.4f"|format(episode.cost_music_usd) }}</span>
+        </div>
+        {% endif %}
+      </div>
+      <hr style="border: none; border-top: 1px solid var(--border); margin: 16px 0;">
+      <div class="space-y-2" style="font-size: 11px;">
+        <div class="flex justify-between" style="color: var(--text-2);">
+          <span>Claude input tokens</span>
+          <span class="cost-value" style="color: var(--text-1);">{{ "{:,}".format(episode.claude_input_tokens or 0) }}</span>
+        </div>
+        <div class="flex justify-between" style="color: var(--text-2);">
+          <span>Claude output tokens</span>
+          <span class="cost-value" style="color: var(--text-1);">{{ "{:,}".format(episode.claude_output_tokens or 0) }}</span>
+        </div>
+        <div class="flex justify-between" style="color: var(--text-2);">
+          <span>ElevenLabs tecken</span>
+          <span class="cost-value" style="color: var(--text-1);">{{ "{:,}".format(episode.elevenlabs_characters or 0) }}</span>
+        </div>
+        {% if episode.retry_count > 0 %}
+        <div class="flex justify-between" style="color: var(--text-2);">
+          <span>Omförsök</span>
+          <span class="cost-value" style="color: var(--text-1);">{{ episode.retry_count }}</span>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Script stats (if available) -->
+    {% if episode.word_count > 0 or episode.segment_count > 0 %}
+    <div class="glass rounded-2xl p-6">
+      <h2 class="label mb-4">Manus</h2>
+      <div class="space-y-2" style="font-size: 11px;">
+        {% if episode.script_title %}
+        <p style="color: var(--text-1); font-weight: 500; margin-bottom: 12px;">{{ episode.script_title }}</p>
+        {% endif %}
+        <div class="flex justify-between" style="color: var(--text-2);"><span>Ord</span><span class="cost-value" style="color: var(--text-1);">{{ "{:,}".format(episode.word_count) }}</span></div>
+        <div class="flex justify-between" style="color: var(--text-2);"><span>Segment</span><span class="cost-value" style="color: var(--text-1);">{{ episode.segment_count }}</span></div>
+        <div class="flex justify-between" style="color: var(--text-2);"><span>Akter</span><span class="cost-value" style="color: var(--text-1);">{{ episode.act_count }}</span></div>
+        <div class="flex justify-between" style="color: var(--text-2);"><span>Karaktärer</span><span class="cost-value" style="color: var(--text-1);">{{ episode.speaker_count }}</span></div>
+        {% if episode.factcheck_issues > 0 %}
+        <div class="flex justify-between" style="color: var(--text-2);"><span>Faktaproblem</span><span class="cost-value" style="color: var(--amber);">{{ episode.factcheck_issues }}</span></div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Återkörning — spec §11 -->
+    {% if episode.script_path and not is_running and episode.state != 'created' %}
+    <div class="glass rounded-2xl p-6">
+      <div class="flex items-center gap-2 mb-1">
+        <svg style="width: 14px; height: 14px; color: var(--text-2);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        <h3 style="font-size: 13px; font-weight: 600; color: var(--text-1);">Återkörning</h3>
+      </div>
+      <p style="font-size: 11px; color: var(--text-2); margin-bottom: 16px;">Skapar nytt självständigt avsnitt. Välj vad som ska regenereras — resten återanvänds från originalet. Mix + export körs alltid.</p>
+
+      <div class="space-y-4">
+
+        <!-- Kör om TTS-toggle + provider + model -->
+        <div style="border-radius: 12px; border: 1px solid var(--border); padding: 12px; display: flex; flex-direction: column; gap: 8px;" id="rerun-tts-block">
+          <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+            <input type="checkbox" id="rerun-tts" checked onchange="toggleTTSBlock()" style="width: 16px; height: 16px; border-radius: 4px; accent-color: var(--accent);">
+            <span style="font-size: 13px; font-weight: 500; color: var(--text-1);">Kör om TTS</span>
+            <span style="font-size: 11px; color: var(--text-2); margin-left: auto;">Ny röstdesign + syntes</span>
+          </label>
+          <div id="tts-provider-row" style="padding-left: 24px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <label style="font-size: 11px; color: var(--text-2);">Provider</label>
+              <select id="rerun-provider" class="input" style="padding: 8px 12px;" onchange="toggleRerunModelSelects()">
+                <option value="elevenlabs" {% if episode.tts_provider == 'elevenlabs' %}selected{% endif %}>ElevenLabs</option>
+                <option value="inworld" {% if episode.tts_provider == 'inworld' %}selected{% endif %}>Inworld AI</option>
+                <option value="edge_tts" {% if episode.tts_provider == 'edge_tts' %}selected{% endif %}>Edge TTS (gratis)</option>
+              </select>
+            </div>
+            <div id="rerun-elevenlabs-model" style="display: flex; flex-direction: column; gap: 6px;">
+              <label style="font-size: 11px; color: var(--text-2);">ElevenLabs-modell</label>
+              <select id="rerun-elevenlabs-model-select" class="input" style="padding: 8px 12px;">
+                <option value="eleven_v3" {% if episode.elevenlabs_model == 'eleven_v3' %}selected{% endif %}>v3 — Bäst kvalitet</option>
+                <option value="eleven_multilingual_v2" {% if episode.elevenlabs_model == 'eleven_multilingual_v2' %}selected{% endif %}>Multilingual v2</option>
+                <option value="eleven_turbo_v2_5" {% if episode.elevenlabs_model == 'eleven_turbo_v2_5' %}selected{% endif %}>Turbo v2.5 — snabbast</option>
+              </select>
+            </div>
+            <div id="rerun-inworld-model" style="display: none; flex-direction: column; gap: 6px;">
+              <label style="font-size: 11px; color: var(--text-2);">Inworld-modell</label>
+              <select id="rerun-inworld-model-select" class="input" style="padding: 8px 12px;">
+                <option value="inworld-tts-2" {% if episode.inworld_model == 'inworld-tts-2' %}selected{% endif %}>tts-2 — Mest expressiv (Research Preview)</option>
+                <option value="inworld-tts-1.5-max" {% if episode.inworld_model == 'inworld-tts-1.5-max' %}selected{% endif %}>tts-1.5-max — Produktion, hög kvalitet</option>
+                <option value="inworld-tts-1.5-mini" {% if episode.inworld_model == 'inworld-tts-1.5-mini' %}selected{% endif %}>tts-1.5-mini — Snabbast</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kör om format -->
+        <div style="border-radius: 12px; border: 1px solid var(--border); padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+          <label style="font-size: 11px; color: var(--text-2);">Format</label>
+          <select id="rerun-format" class="input" style="padding: 8px 12px;">
+            <option value="{{ episode.episode_format }}" selected>{{ {'narrative_dramatic':'Narrativ dramatisk','factual_educational':'Faktabaserat','mixed':'Blandat'}.get(episode.episode_format, 'Narrativ dramatisk') }} (samma som original)</option>
+            {% for code, label in [('narrative_dramatic','Narrativ dramatisk'),('factual_educational','Faktabaserat'),('mixed','Blandat')] %}
+            {% if code != episode.episode_format %}<option value="{{ code }}">{{ label }}</option>{% endif %}
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Kör om måltid -->
+        <div style="border-radius: 12px; border: 1px solid var(--border); padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+          <label style="font-size: 11px; color: var(--text-2);">Måltid (minuter)</label>
+          <input type="number" id="rerun-target-length" class="input" style="padding: 8px 12px;" value="{{ episode.target_length_minutes }}" min="5" max="180">
+        </div>
+
+        <!-- Kör om SFX -->
+        {% if episode.include_sfx %}
+        <div style="border-radius: 12px; border: 1px solid var(--border); padding: 12px;">
+          <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+            <input type="checkbox" id="rerun-sfx" style="width: 16px; height: 16px; border-radius: 4px; accent-color: var(--accent);">
+            <span style="font-size: 13px; font-weight: 500; color: var(--text-1);">Kör om SFX</span>
+            <span style="font-size: 11px; color: var(--text-2); margin-left: auto;">Återanvänd annars</span>
+          </label>
+        </div>
+        {% endif %}
+
+        <!-- Kör om låtar (song_break-segment) -->
+        {% if episode.include_songs %}
+        <div style="border-radius: 12px; border: 1px solid var(--border); padding: 12px;">
+          <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+            <input type="checkbox" id="rerun-songs" style="width: 16px; height: 16px; border-radius: 4px; accent-color: var(--accent);">
+            <span style="font-size: 13px; font-weight: 500; color: var(--text-1);">Kör om låtar</span>
+            <span style="font-size: 11px; color: var(--text-2); margin-left: auto;">Fristående låtar</span>
+          </label>
+        </div>
+        {% endif %}
+
+        <!-- Kör om bakgrundsmusik (intro, bg, övergång, outro) -->
+        {% if episode.include_music %}
+        <div style="border-radius: 12px; border: 1px solid var(--border); padding: 12px;">
+          <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+            <input type="checkbox" id="rerun-bgmusic" style="width: 16px; height: 16px; border-radius: 4px; accent-color: var(--accent);">
+            <span style="font-size: 13px; font-weight: 500; color: var(--text-1);">Kör om bakgrundsmusik</span>
+            <span style="font-size: 11px; color: var(--text-2); margin-left: auto;">Intro, bg, övergång, outro</span>
+          </label>
+        </div>
+        {% endif %}
+
+        <!-- Annat språk -->
+        <div style="border-radius: 12px; border: 1px solid var(--border); padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <svg style="width: 12px; height: 12px; color: var(--text-2);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"/></svg>
+            <span style="font-size: 11px; color: var(--text-2);">Annat språk — översätter manuset kulturellt</span>
+          </div>
+          <select id="rerun-language" class="input" style="padding: 8px 12px;">
+            <option value="{{ episode.language }}" selected>{{ {'sv':'Svenska','en':'Engelska','de':'Tyska','fr':'Franska','es':'Spanska','it':'Italienska','fi':'Finska','nl':'Nederländska','pl':'Polska'}.get(episode.language, episode.language.upper()) }} (samma som original)</option>
+            {% for code, label in [('sv','Svenska'),('en','Engelska'),('de','Tyska'),('fr','Franska'),('es','Spanska'),('it','Italienska'),('fi','Finska'),('nl','Nederländska'),('pl','Polska')] %}
+            {% if code != episode.language %}<option value="{{ code }}">{{ label }}</option>{% endif %}
+            {% endfor %}
+          </select>
+          <p style="font-size: 10px; color: var(--text-3);">Musik + SFX återanvänds alltid vid språkbyte</p>
+        </div>
+
+        <button onclick="rerunEpisode()" id="btn-rerun" class="btn-secondary" style="width: 100%; justify-content: center;">
+          <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          Starta om produktionen
+        </button>
+      </div>
+    </div>
+    <script>
+    function toggleTTSBlock() {
+      const on = document.getElementById('rerun-tts').checked;
+      document.getElementById('tts-provider-row').style.display = on ? '' : 'none';
+      if (on) toggleRerunModelSelects();
+    }
+    function toggleRerunModelSelects() {
+      const provider = document.getElementById('rerun-provider').value;
+      const elDiv = document.getElementById('rerun-elevenlabs-model');
+      const iwDiv = document.getElementById('rerun-inworld-model');
+      if (elDiv) elDiv.style.display = (provider === 'elevenlabs') ? 'flex' : 'none';
+      if (iwDiv) iwDiv.style.display = (provider === 'inworld') ? 'flex' : 'none';
+    }
+    toggleRerunModelSelects();
+    async function rerunEpisode() {
+      const btn = document.getElementById('btn-rerun');
+      btn.disabled = true;
+      btn.innerHTML = '<svg style="width:14px;height:14px;" class="animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Skapar...';
+      const form = new FormData();
+      const rerunTts = document.getElementById('rerun-tts').checked;
+      const provider = document.getElementById('rerun-provider').value;
+      form.append('rerun_tts', rerunTts ? 'true' : 'false');
+      form.append('new_tts_provider', rerunTts ? provider : '');
+      if (rerunTts && provider === 'elevenlabs') {
+        form.append('new_elevenlabs_model', document.getElementById('rerun-elevenlabs-model-select').value);
+      }
+      if (rerunTts && provider === 'inworld') {
+        form.append('new_inworld_model', document.getElementById('rerun-inworld-model-select').value);
+      }
+      form.append('rerun_sfx', (document.getElementById('rerun-sfx')?.checked ?? false) ? 'true' : 'false');
+      form.append('rerun_songs', (document.getElementById('rerun-songs')?.checked ?? false) ? 'true' : 'false');
+      form.append('rerun_bgmusic', (document.getElementById('rerun-bgmusic')?.checked ?? false) ? 'true' : 'false');
+      form.append('new_language', document.getElementById('rerun-language').value);
+      form.append('new_format', document.getElementById('rerun-format').value);
+      form.append('new_target_length', document.getElementById('rerun-target-length').value);
+      try {
+        const resp = await fetch('/api/episodes/{{ episode.id }}/rerun', {method: 'POST', body: form});
+        const data = await resp.json();
+        if (data.new_episode_id) {
+          window.location.href = '/episodes/' + data.new_episode_id;
+        } else {
+          location.reload();
+        }
+      } catch(e) {
+        btn.disabled = false;
+        btn.innerHTML = 'Starta om produktionen';
+        alert('Fel vid återkörning.');
+      }
+    }
+    </script>
+    {% endif %}
+
+    <!-- Actions -->
+    <div class="glass rounded-2xl p-6">
+      <h2 class="label mb-4">Åtgärder</h2>
+      <div class="space-y-2" id="actions-list">
+        {% if episode.state == 'failed' %}
+        <form action="/episodes/{{ episode.id }}/retry" method="post">
+          <button type="submit" class="btn-secondary" style="width: 100%; justify-content: center; color: var(--accent); border-color: rgba(124,128,240,0.2);">
+            <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            Försök igen
+          </button>
+        </form>
+        {% endif %}
+        {% if episode.audio_path %}
+        <a href="/episodes/{{ episode.id }}/audio" download class="btn-secondary" style="width: 100%; justify-content: center; text-decoration: none;">
+          Ladda ner ljud
+        </a>
+        {% endif %}
+        {% if episode.script_path %}
+        <a href="/episodes/{{ episode.id }}/edit-script" class="btn-secondary" style="width: 100%; justify-content: center; text-decoration: none;">
+          Redigera manus
+        </a>
+        {% endif %}
+        <form action="/episodes/{{ episode.id }}/delete" method="post" onsubmit="return confirm('Radera episoden permanent?')">
+          <button type="submit" class="btn-secondary" style="width: 100%; justify-content: center; color: var(--ruby); border-color: rgba(232,85,85,0.2);">
+            Radera episod
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Manual state override -->
+    <div class="glass rounded-2xl p-6">
+      <h2 class="label mb-1">Sätt status manuellt</h2>
+      <p style="font-size: 11px; color: var(--text-2); margin-bottom: 16px;">Hoppa över ett steg eller återgå till ett tidigare.</p>
+      <form action="/episodes/{{ episode.id }}/set-state" method="post" class="space-y-2">
+        <select name="state" class="input">
+          {% set states = [
+            ('created', 'Skapad'), ('research_done', 'Research klar'),
+            ('script_done', 'Manus klart'), ('validated', 'Validerat'),
+            ('fact_checked', 'Faktakontrollerat'), ('voices_done', 'Röster klara'),
+            ('tts_done', 'TTS klar'), ('sfx_done', 'SFX klart'),
+            ('music_done', 'Musik klar'), ('mix_done', 'Mix klar'),
+            ('completed', 'Klar'), ('failed', 'Misslyckad'),
+          ] %}
+          {% for value, label in states %}
+          <option value="{{ value }}" {% if episode.state == value %}selected{% endif %}>{{ label }} ({{ value }})</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn-secondary" style="width: 100%; justify-content: center;">
+          Sätt status
+        </button>
+      </form>
+    </div>
+
+  </div><!-- end sidebar -->
+</div><!-- end 2-col grid -->
+
+<script>
+const STATE_PCT = {
+  researching:5, research_done:10, scripting:15, script_done:25,
+  validating:30, validated:38, fact_checking:42, fact_checked:50,
+  generating_voices:55, voices_done:62, generating_tts:67, tts_done:76,
+  generating_sfx:79, sfx_done:83, generating_music:86, music_done:90,
+  mixing_audio:93, mix_done:97, exporting:99, completed:100,
+};
+const STATE_LABEL = {
+  researching:"Researchar...", research_done:"Research klar",
+  scripting:"Skriver manus...", script_done:"Manus klart",
+  validating:"Validerar manus...", validated:"Validerat",
+  fact_checking:"Faktakontrollerar...", fact_checked:"Faktagranskat",
+  generating_voices:"Skapar röster...", voices_done:"Röster klara",
+  generating_tts:"Syntetiserar tal...", tts_done:"Tal klart",
+  generating_sfx:"Genererar SFX...", sfx_done:"SFX klara",
+  generating_music:"Genererar musik...", music_done:"Musik klar",
+  mixing_audio:"Mixar ljud...", mix_done:"Mix klar",
+  exporting:"Exporterar...", completed:"Klart!",
+};
+
+async function runNextStep() {
+  const btn = document.getElementById('btn-next-step');
+  if (btn) btn.disabled = true;
+  if (btn) btn.innerHTML = '<svg style="width:14px;height:14px;" class="animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Kör...';
+  try {
+    const response = await fetch('/api/episodes/{{ episode.id }}/run-next', {method: 'POST'});
+    if (response.status === 409) {
+      alert('Pipelinen körs redan för detta avsnitt.');
+      if (btn) btn.disabled = false;
+      if (btn) btn.innerHTML = '<svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg> {{ next_step_label }}';
+      return;
+    }
+    if (!response.ok) {
+      alert('Kunde inte starta nästa steg. Försök igen.');
+      if (btn) btn.disabled = false;
+      if (btn) btn.innerHTML = '<svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg> {{ next_step_label }}';
+      return;
+    }
+    setTimeout(() => location.reload(), 1500);
+  } catch (e) {
+    alert('Nätverksfel: ' + e.message);
+    if (btn) btn.disabled = false;
+    if (btn) btn.innerHTML = '<svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg> {{ next_step_label }}';
+  }
+}
+async function runAllRemaining() {
+  const btn = document.getElementById('btn-run-all');
+  if (btn) btn.disabled = true;
+  if (btn) btn.innerHTML = '<svg style="width:14px;height:14px;" class="animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Kör alla...';
+  try {
+    const response = await fetch('/api/episodes/{{ episode.id }}/run-all', {method: 'POST'});
+    if (response.status === 409) {
+      alert('Pipelinen körs redan för detta avsnitt.');
+      if (btn) btn.disabled = false;
+      if (btn) btn.innerHTML = '<svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> Kör allt';
+      return;
+    }
+    if (!response.ok) {
+      alert('Kunde inte starta alla steg. Försök igen.');
+      if (btn) btn.disabled = false;
+      if (btn) btn.innerHTML = '<svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> Kör allt';
+      return;
+    }
+    setTimeout(() => location.reload(), 1500);
+  } catch (e) {
+    alert('Nätverksfel: ' + e.message);
+    if (btn) btn.disabled = false;
+    if (btn) btn.innerHTML = '<svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> Kör allt';
+  }
+}
+
+// SSE progress stream
+const episodeId = {{ episode.id|tojson }};
+const initialState = {{ episode.state|tojson }};
+const RUN_MODE = {{ episode.run_mode|tojson }};
+if (!["completed","failed"].includes(initialState)) {
+  const log = document.getElementById("progress-log");
+  const bar = document.getElementById("pb-bar");
+  const lbl = document.getElementById("pb-label");
+  const pct = document.getElementById("pb-pct");
+  const step = document.getElementById("live-step");
+  const badge = document.getElementById("state-badge");
+
+  if (log) log.style.display = "";
+
+  // Map SSE state names to pipeline step keys
+  const STATE_TO_STEP = {
+    researching: 'research', research_done: 'research',
+    scripting: 'script', script_done: 'script',
+    validating: 'validate', validated: 'validate',
+    fact_checking: 'factcheck', fact_checked: 'factcheck',
+    generating_voices: 'voices', voices_done: 'voices',
+    generating_tts: 'tts', tts_done: 'tts',
+    generating_sfx: 'sfx', sfx_done: 'sfx',
+    generating_music: 'music', music_done: 'music',
+    mixing_audio: 'mix', mix_done: 'mix',
+    exporting: 'export', completed: 'export',
+  };
+
+  const CHECKPOINT_STATES = new Set(['research_done','script_done','validated','fact_checked','voices_done','tts_done','sfx_done','music_done','mix_done']);
+
+  let _checkpointReloadTimer = null;
+
+  const es = new EventSource(`/api/episodes/${episodeId}/progress`);
+  es.onmessage = (e) => {
+    const data = JSON.parse(e.data);
+    if (data.ping) return;
+
+    if (log) {
+      const line = document.createElement("div");
+      line.textContent = `[${data.state}] ${data.message || ""}`;
+      line.className = data.state === "failed" ? "text-red-400" : data.state === "completed" ? "text-green-400" : "text-slate-300";
+      log.appendChild(line);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    const p = STATE_PCT[data.state];
+    if (p !== undefined) {
+      if (bar) bar.style.width = p + "%";
+      if (pct) pct.textContent = p + "%";
+      if (lbl) lbl.textContent = STATE_LABEL[data.state] || data.state;
+      if (step) step.textContent = data.message || "";
+    }
+
+    if (badge) badge.textContent = STATE_LABEL[data.state] || data.state;
+
+    // Update pipeline dots
+    updatePipelineDots(data.state);
+
+    // Reload on checkpoint state in manual mode
+    if (CHECKPOINT_STATES.has(data.state) && RUN_MODE === 'manual') {
+      if (_checkpointReloadTimer) clearTimeout(_checkpointReloadTimer);
+      _checkpointReloadTimer = setTimeout(() => window.location.reload(), 800);
+    }
+
+    if (data.state === "completed" || data.state === "failed") {
+      if (_checkpointReloadTimer) clearTimeout(_checkpointReloadTimer);
+      _checkpointReloadTimer = setTimeout(() => window.location.reload(), 1000);
+    }
+
+    if (data.state === "completed") {
+      es.close();
+      if (bar) { bar.style.background = "var(--jade)"; }
+    }
+    if (data.state === "failed") {
+      es.close();
+      if (badge) {
+        badge.className = "state-pill state-pill-failed";
+        badge.style.padding = "8px 16px";
+        badge.style.fontSize = "12px";
+        badge.textContent = "Misslyckad";
+      }
+      const actionsList = document.getElementById("actions-list");
+      if (actionsList && !actionsList.querySelector("form[action$='/retry']")) {
+        actionsList.insertAdjacentHTML("afterbegin", `<form method="post" action="/episodes/${episodeId}/retry"><button type="submit" class="btn-secondary" style="width:100%;justify-content:center;color:var(--accent);border-color:rgba(124,128,240,0.2);"><svg style="width:14px;height:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>Försök igen</button></form>`);
+      }
+    }
+  };
+
+  function updatePipelineDots(state) {
+    const stepKey = STATE_TO_STEP[state];
+    if (!stepKey) return;
+
+    const pipelineSteps = ['research', 'script', 'validate', 'factcheck', 'voices', 'tts', 'sfx', 'music', 'mix', 'export'];
+    const stepIndex = pipelineSteps.indexOf(stepKey);
+    if (stepIndex === -1) return;
+
+    const pipeNodes = document.querySelectorAll('.pipe-node');
+    const pipeLabels = document.querySelectorAll('.pipe-label');
+    const pipeLines = document.querySelectorAll('.pipe-line');
+
+    const isRunning = state.includes('ing'); // researching, scripting, etc.
+    const isDone = state.includes('done') || state === 'validated' || state === 'fact_checked' || state === 'completed';
+
+    pipeNodes.forEach((node, idx) => {
+      node.classList.remove('done', 'active', 'failed', 'next');
+      if (idx < stepIndex) {
+        node.classList.add('done');
+      } else if (idx === stepIndex) {
+        if (state === 'failed') {
+          node.classList.add('failed');
+        } else if (isRunning) {
+          node.classList.add('active');
+        } else if (isDone) {
+          node.classList.add('done');
+        }
+      } else if (idx === stepIndex + 1 && isDone) {
+        node.classList.add('next');
+      }
+    });
+
+    pipeLabels.forEach((label, idx) => {
+      label.classList.remove('active', 'next');
+      if (idx === stepIndex && isRunning) {
+        label.classList.add('active');
+      } else if (idx === stepIndex + 1 && isDone) {
+        label.classList.add('next');
+      }
+    });
+
+    pipeLines.forEach((line, idx) => {
+      line.classList.remove('done');
+      if (idx < stepIndex || (idx === stepIndex && isDone)) {
+        line.classList.add('done');
+      }
+    });
+  }
+
+  window.addEventListener('beforeunload', () => {
+    if (_checkpointReloadTimer) clearTimeout(_checkpointReloadTimer);
+  });
+}
+</script>
+{% endblock %}

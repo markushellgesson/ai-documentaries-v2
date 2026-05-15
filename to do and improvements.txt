@@ -1,0 +1,29 @@
+1. Shownotes: Kolla hur det är gjort i "C:\Users\Markus\Folder for Claude Code projects\AI Documentaries - first experiment". Det ska göras likadant, men bara med 
+Titel, Sammanfattning, Avsnitt och Medverkande röster.
+
+2. Namnet på foldern där avsnitt sparas ska innehålla avsnittets titel och nummer. 
+
+3. När man är inne på sidan som tillhör ett avsnitt så finns fältet återkörning, men där finns inte alla togglar som ska finnas. 
+
+4. visualiseringen av var man är i processen funkar inte så bra. Texten som beskriver de olika stegen är inte horisontellt alignade med motsvarande prickar. Jag vill ha större font på texten.
+
+5. I shownotes, bland rösterna, har “song_break_marker” smugit sig in i nåt avsnitt. Det ska det inte göra. 
+Rollbeskrivning saknas. D.v.s. om respektive röst är historiker eller psykolog etc.
+Rollbeskrivningen “expert” är otillräcklig. Det ska framgå vad vederbörande är expert på - och det ska vara i linje med den expertis som han/hon besitter/förmedlar i avsnittet
+
+6. Gå igenom all kod och se vad som kan göras för att snabba upp allt. Identifiera all förbättringspotential och snabba upp så mycket som möjligt.
+
+7. produktionsförslaget tycks inte tas med. det verkar som att den bara agerar på ämnet
+
+8. lägg till också en timer som visar tiden från när avsnittsproduitionen startade och hur lång tid det tog att skapa avsnittet. Lagra sedan hur lång tid det tog att köra respektive steg i produktionen och hur lång tid hela avsnitet tog och när avsnittet producerades. Då kan man över tid se ifall det går snabbare på morgonen än på kvällen etc.  (tidsstämplar finns på produktionssidan / episodsidan, men finns de i databasen?)
+
+9. visa också bildgenereringsprompten på episodhemsidan
+
+10. beskrivningen av bakgrundsmusik får inte läcka in i lyrics. bakgrundsmusiken ska vara instrumental
+
+11. “Kör allt” eller “steg för steg” går inte att markera innan man startar produktion. När man sen startar så körs allt. 
+
+12. Efter att musiken / bakgrundsmusiken / SFX har genererats så ska man kunna lyssna på dem. Om något har gått fel ska man kunna ändra inputen och köra om. Det ska ske på individnivå, alltså man ska kunna köra om en enskild bakgrundslåt. 
+
+13. Om en bakgrundsmusik är längre än ett segment så ska det inte plötsligt klippas när segmentet är klart. Musiken ska fade:a ut.
+

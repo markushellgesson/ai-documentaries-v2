@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Skript — AI Documentaries{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-8">Skript</h1>
+{% if not episodes %}
+<div class="glass p-12 text-center text-slate-500">Inga skript ännu.</div>
+{% else %}
+<div class="space-y-3">
+  {% for ep in episodes %}
+  <div class="glass p-4 flex items-center justify-between">
+    <div>
+      <p class="font-medium text-white">{{ ep.topic }}</p>
+      <p class="text-xs text-slate-500 mt-1">{{ ep.language }} · {{ ep.id[:8] }}</p>
+    </div>
+    <div class="flex gap-2">
+      <a href="/episodes/{{ ep.id }}/edit-script"
+        class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded text-xs transition">
+        Redigera
+      </a>
+      <a href="/episodes/{{ ep.id }}"
+        class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded text-xs transition">
+        Episod →
+      </a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

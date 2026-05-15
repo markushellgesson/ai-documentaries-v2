@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% block title %}Inställningar — AI Documentaries{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto">
+  <div class="flex items-center justify-between mb-8">
+    <h1 class="text-2xl font-bold">Inställningar</h1>
+    {% if saved %}
+    <span class="text-green-400 text-sm font-medium">✓ Sparad</span>
+    {% endif %}
+  </div>
+
+  <form method="post" action="/settings" class="space-y-6">
+
+    <!-- API-nycklar -->
+    <div class="glass p-6 space-y-4">
+      <h2 class="font-semibold text-slate-200 text-sm uppercase tracking-wider">API-nycklar</h2>
+
+      <div>
+        <label class="block text-sm text-slate-400 mb-1">Anthropic API-nyckel</label>
+        <input type="password" name="anthropic_api_key"
+          value="{{ settings.anthropic_api_key }}"
+          placeholder="sk-ant-..."
+          class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white font-mono text-sm placeholder-slate-600 focus:outline-none focus:border-indigo-500">
+      </div>
+
+      <div>
+        <label class="block text-sm text-slate-400 mb-1">ElevenLabs API-nyckel</label>
+        <input type="password" name="elevenlabs_api_key"
+          value="{{ settings.elevenlabs_api_key }}"
+          placeholder="..."
+          class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white font-mono text-sm placeholder-slate-600 focus:outline-none focus:border-indigo-500">
+      </div>
+
+      <div>
+        <label class="block text-sm text-slate-400 mb-1">Inworld API-nyckel <span class="text-slate-600">(valfritt)</span></label>
+        <input type="password" name="inworld_api_key"
+          value="{{ settings.inworld_api_key }}"
+          placeholder="..."
+          class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white font-mono text-sm placeholder-slate-600 focus:outline-none focus:border-indigo-500">
+      </div>
+    </div>
+
+    <!-- ElevenLabs berättarröst -->
+    <div class="glass p-6 space-y-4">
+      <h2 class="font-semibold text-slate-200 text-sm uppercase tracking-wider">ElevenLabs — Berättarröst</h2>
+      <p class="text-xs text-slate-500">Fast röst som används för berättaren i alla avsnitt. Hitta Voice ID i ElevenLabs Voice Library.</p>
+
+      <div>
+        <label class="block text-sm text-slate-400 mb-1">Voice ID</label>
+        <input type="text" name="narrator_voice_id"
+          value="{{ settings.narrator_voice_id }}"
+          placeholder="TwvAWYCA1Nm2aK332UtT"
+          class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white font-mono text-sm placeholder-slate-600 focus:outline-none focus:border-indigo-500">
+      </div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Stability <span class="text-slate-600">(0–1)</span></label>
+          <input type="number" name="narrator_stability" step="0.05" min="0" max="1"
+            value="{{ settings.narrator_stability }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Similarity Boost <span class="text-slate-600">(0–1)</span></label>
+          <input type="number" name="narrator_similarity_boost" step="0.05" min="0" max="1"
+            value="{{ settings.narrator_similarity_boost }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Style <span class="text-slate-600">(0–1)</span></label>
+          <input type="number" name="narrator_style" step="0.05" min="0" max="1"
+            value="{{ settings.narrator_style }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Speed <span class="text-slate-600">(0.5–2)</span></label>
+          <input type="number" name="narrator_speed" step="0.05" min="0.5" max="2"
+            value="{{ settings.narrator_speed }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+      </div>
+    </div>
+
+    <!-- Inworld berättarröster -->
+    <div class="glass p-6 space-y-4">
+      <h2 class="font-semibold text-slate-200 text-sm uppercase tracking-wider">Inworld — Berättarröster per språk</h2>
+      <p class="text-xs text-slate-500">Designas en gång i Inworld och återanvänds. Klistra in publicerade Voice IDs.</p>
+
+      <div class="grid grid-cols-2 gap-3">
+        {% set iw_voices = [
+          ("sv", "Svenska", settings.inworld_narrator_voice_sv),
+          ("en", "English", settings.inworld_narrator_voice_en),
+          ("de", "Deutsch", settings.inworld_narrator_voice_de),
+          ("fr", "Français", settings.inworld_narrator_voice_fr),
+          ("es", "Español", settings.inworld_narrator_voice_es),
+          ("it", "Italiano", settings.inworld_narrator_voice_it),
+          ("nl", "Nederlands", settings.inworld_narrator_voice_nl),
+          ("pl", "Polski", settings.inworld_narrator_voice_pl),
+        ] %}
+        {% for code, label, value in iw_voices %}
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">{{ label }}</label>
+          <input type="text" name="inworld_narrator_voice_{{ code }}"
+            value="{{ value }}"
+            placeholder="voice-id..."
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white font-mono text-xs placeholder-slate-600 focus:outline-none focus:border-indigo-500">
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Modellval -->
+    <div class="glass p-6 space-y-4">
+      <h2 class="font-semibold text-slate-200 text-sm uppercase tracking-wider">Modellval</h2>
+
+      <div class="grid grid-cols-3 gap-4">
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Claude — standardmodell</label>
+          <select name="claude_model"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+            {% for m in ["claude-sonnet-4-6", "claude-opus-4-7", "claude-haiku-4-5-20251001"] %}
+            <option value="{{ m }}" {% if settings.claude_model == m %}selected{% endif %}>{{ m }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">ElevenLabs TTS-modell</label>
+          <select name="elevenlabs_model"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+            {% for m in ["eleven_v3", "eleven_multilingual_v2", "eleven_turbo_v2_5"] %}
+            <option value="{{ m }}" {% if settings.elevenlabs_model == m %}selected{% endif %}>{{ m }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Inworld-modell</label>
+          <select name="inworld_model"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+            {% for m, label in [("inworld-tts-2", "tts-2 — Mest expressiv (Research Preview)"), ("inworld-tts-1.5-max", "tts-1.5-max — Produktion, hög kvalitet"), ("inworld-tts-1.5-mini", "tts-1.5-mini — Snabbast")] %}
+            <option value="{{ m }}" {% if settings.inworld_model == m %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <p class="text-xs text-slate-500 pt-2">Modell per pipeline-steg — åsidosätter standardmodellen ovan.</p>
+      <div class="grid grid-cols-2 gap-4">
+        {% set step_models = [
+          ("step_model_research",    "Research",      settings.step_model_research),
+          ("step_model_script",      "Manus",         settings.step_model_script),
+          ("step_model_validation",  "Validering",    settings.step_model_validation),
+          ("step_model_factcheck",   "Faktakoll",     settings.step_model_factcheck),
+          ("step_model_voices",      "Röstdesign",    settings.step_model_voices),
+          ("step_model_sfx",         "Ljudeffekter",  settings.step_model_sfx),
+          ("step_model_music",       "Musik",         settings.step_model_music),
+          ("step_model_coverimage",  "Omslagsbild",   settings.step_model_coverimage),
+        ] %}
+        {% for name, label, value in step_models %}
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">{{ label }}</label>
+          <select name="{{ name }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+            {% for m in ["claude-sonnet-4-6", "claude-opus-4-7", "claude-haiku-4-5-20251001"] %}
+            <option value="{{ m }}" {% if value == m %}selected{% endif %}>{{ m }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- ElevenLabs prissättning -->
+    <div class="glass p-6 space-y-4">
+      <h2 class="font-semibold text-slate-200 text-sm uppercase tracking-wider">ElevenLabs — Prissättning</h2>
+      <p class="text-xs text-slate-500">Används för att beräkna kostnad per avsnitt. Kontrollera mot ditt abonnemang på elevenlabs.io.</p>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Månadsavgift (USD)</label>
+          <input type="number" name="el_subscription_usd" step="0.01" min="0"
+            value="{{ settings.el_subscription_usd }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Ingående krediter/månad</label>
+          <input type="number" name="el_monthly_credits" step="1000" min="0"
+            value="{{ settings.el_monthly_credits }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Krediter/tecken — v3</label>
+          <input type="number" name="el_credits_per_char_v3" step="0.1" min="0"
+            value="{{ settings.el_credits_per_char_v3 }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Krediter/tecken — Multilingual v2</label>
+          <input type="number" name="el_credits_per_char_standard" step="0.1" min="0"
+            value="{{ settings.el_credits_per_char_standard }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Krediter/tecken — Turbo v2.5</label>
+          <input type="number" name="el_credits_per_char_turbo" step="0.1" min="0"
+            value="{{ settings.el_credits_per_char_turbo }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Överskottspris per 1 000 krediter (USD)</label>
+          <input type="number" name="el_overage_rate_per_1k" step="0.01" min="0"
+            value="{{ settings.el_overage_rate_per_1k }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+      </div>
+    </div>
+
+    <!-- Inworld prissättning -->
+    <div class="glass p-6 space-y-4">
+      <h2 class="font-semibold text-slate-200 text-sm uppercase tracking-wider">Inworld — Prissättning</h2>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">USD per 1M tecken — tts-1.5-max</label>
+          <input type="number" name="inworld_rate_max_per_1m" step="0.5" min="0"
+            value="{{ settings.inworld_rate_max_per_1m }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">USD per 1M tecken — tts-1.5-mini</label>
+          <input type="number" name="inworld_rate_mini_per_1m" step="0.5" min="0"
+            value="{{ settings.inworld_rate_mini_per_1m }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+      </div>
+    </div>
+
+    <!-- Övrigt -->
+    <div class="glass p-6 space-y-4">
+      <h2 class="font-semibold text-slate-200 text-sm uppercase tracking-wider">Övrigt</h2>
+
+      <div class="grid grid-cols-3 gap-4">
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Standardspråk</label>
+          <select name="default_language"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+            {% for code, label in [("sv","Svenska"),("en","English"),("de","Deutsch"),("fr","Français"),("es","Español")] %}
+            <option value="{{ code }}" {% if settings.default_language == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Standardlängd (min)</label>
+          <input type="number" name="default_target_minutes" min="5" max="90"
+            value="{{ settings.default_target_minutes }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-sm text-slate-400 mb-1">Max TTS parallellt</label>
+          <input type="number" name="max_tts_parallel" min="1" max="10"
+            value="{{ settings.max_tts_parallel }}"
+            class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+      </div>
+    </div>
+
+    <button type="submit"
+      class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-3 rounded-lg font-medium transition">
+      Spara inställningar
+    </button>
+
+  </form>
+
+  <p class="text-xs text-slate-600 mt-4 text-center">Sparas i <code>.env</code> i projektets rotkatalog.</p>
+</div>
+{% endblock %}
